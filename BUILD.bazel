@@ -106,12 +106,23 @@ llvm_archive(
     },
     filecheck = "@llvm-project//llvm:FileCheck",
     llvm = ":llvm",
-    shared = ":LLVM",
+    # Windows archives omit shared LLVM. LLVM does not support building it on
+    # Windows[1], and a MinGW DLL exporting every symbol of the monolithic
+    # library exceeds the 65,535 exports a PE/COFF DLL can hold[2].
+    #
+    # [1]: https://github.com/llvm/llvm-project/blob/8bd1f7f0e/llvm/docs/CMake.md#L397-L405
+    # [2]: https://github.com/llvm/llvm-project/blob/8bd1f7f0e/lld/COFF/SymbolTable.cpp#L1323-L1335
+    shared = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": [":LLVM"],
+    }),
 )
 
 LLVM_ARCHIVE_TARGETS = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
+    "aarch64-pc-windows-gnullvm",
+    "x86_64-pc-windows-gnullvm",
     "aarch64-unknown-linux-gnu",
     "aarch64-unknown-linux-musl",
     "riscv64gc-unknown-linux-musl",
