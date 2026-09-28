@@ -31,7 +31,7 @@ where
         sysroot.to_str().unwrap()
     );
 
-    let llvm_filecheck = Some(find_binary(r"^FileCheck(-\d+)?$"));
+    let llvm_filecheck = Some(find_binary(r"^FileCheck(-\d+)?(\.exe)?$"));
 
     let mode = mode.parse().expect("Invalid mode");
     let mut config = compiletest_rs::Config {
@@ -44,7 +44,12 @@ where
         edition: Some("2024".to_owned()),
         ..Default::default()
     };
-    config.link_deps();
+    // On Windows the dependency search path is PATH, which holds the whole
+    // system search path and routinely contains spaces that compiletest-rs
+    // rejects. The tests have no Cargo dependencies to link.
+    if !cfg!(windows) {
+        config.link_deps();
+    }
 
     if let Some(cfg) = cfg {
         cfg(&mut config);
@@ -77,7 +82,7 @@ fn clang_build<P>(src: P, dst: P)
 where
     P: AsRef<Path>,
 {
-    let clang = find_binary(r"^clang(-\d+)?$");
+    let clang = find_binary(r"^clang(-\d+)?(\.exe)?$");
     let output = Command::new(clang)
         .arg("-target")
         .arg("bpf")
