@@ -539,6 +539,20 @@ to an appropriate compiler"
     writeln!(stdout, "cargo:rustc-link-lib=static=z")?;
     writeln!(stdout, "cargo:rustc-link-lib=static=zstd")?;
 
+    if env::var_os("CARGO_CFG_TARGET_OS").as_deref() == Some(OsStr::new("windows")) {
+        // LLVM's Support[1] and HTTP[2] components depend on these Windows
+        // system libraries.
+        //
+        // [1]: https://github.com/llvm/llvm-project/blob/8bd1f7f0e/llvm/lib/Support/CMakeLists.txt#L40-L47
+        // [2]: https://github.com/llvm/llvm-project/blob/8bd1f7f0e/llvm/lib/HTTP/CMakeLists.txt#L11-L14
+        for library in [
+            "psapi", "shell32", "ole32", "uuid", "advapi32", "ws2_32", "ntdll", "crypt32",
+            "winhttp",
+        ] {
+            writeln!(stdout, "cargo:rustc-link-lib={library}")?;
+        }
+    }
+
     Ok(())
 }
 
