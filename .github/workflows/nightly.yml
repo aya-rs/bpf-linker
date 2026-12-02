@@ -14,6 +14,9 @@ on:
     - cron: 00 3 * * *
   workflow_dispatch:
 
+env:
+  BAZELRC: bazel/ci.bazelrc
+
 jobs:
   resolve:
     permissions:

@@ -1,0 +1,3 @@
+# Fork PRs use this intentionally public BuildBuddy key.
+common --config=remote
+common --remote_header=x-buildbuddy-api-key=5CeVmFS0jDnutd00x9Xl

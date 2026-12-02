@@ -15,6 +15,7 @@ on:
     - cron: 00 4 * * *
 
 env:
+  BAZELRC: bazel/ci.bazelrc
   CARGO_TERM_COLOR: always
   TAG_PREFIX: ghcr.io/${{ github.repository_owner }}/llvm
   # Suffix used to distinguish incompatible LLVM build variants.
@@ -104,6 +105,9 @@ jobs:
 
       - uses: DavidAnson/markdownlint-cli2-action@v25
 
+      - name: Check Starlark
+        run: bazel run //bazel/format:format.check
+
       - run: taplo fmt --check
 
       - run: typos
@@ -140,12 +144,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check Starlark
-        run: bazel run //bazel/format:format.check
-
+      # Downstream modules omit bpf-linker's dev dependencies. Check that the
+      # linker still loads without them, leaving the development lockfile alone.
       - name: Check production target without dev dependencies
         run: |
-          bazel --noworkspace_rc query //:bpf-linker \
+          bazel query //:bpf-linker \
             --ignore_dev_dependency --lockfile_mode=off
 
       - name: Test
@@ -156,7 +159,7 @@ jobs:
           # Bazel's default test toolchain requires the execution platform to
           # match the target platform constraints. Disable it because static
           # musl tests can run on glibc workers, with RISC-V using QEMU.
-          bazel --host_jvm_args=-Xmx4g test //... --config=ci \
+          bazel --host_jvm_args=-Xmx4g test //... \
             ${{ matrix.test_options }} \
             --platforms=@rules_rs//rs/platforms:${{ matrix.target }} \
             --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false
@@ -453,8 +456,7 @@ jobs:
           set -euo pipefail
 
           bazel build //:release-archives \
-            --config=release \
-            --config=ci
+            --config=release
 
           mkdir -p dist
           # Rename bazel-out/<target>-opt-.../bin/bpf-linker-release[-debuginfo].tar.zst
@@ -467,8 +469,7 @@ jobs:
             install -m 0644 "$src" "dist/bpf-linker-${target}${archive_suffix}"
           done < <(bazel cquery //:release-archives \
             --output=files \
-            --config=release \
-            --config=ci)
+            --config=release)
 
       - uses: actions/upload-artifact@v7
         id: upload
