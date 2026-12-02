@@ -1,0 +1,9 @@
+# Repository downloads need the gRPC cache even when tools run on the host.
+common --experimental_remote_downloader=grpcs://remote.buildbuddy.io
+common --remote_cache=grpcs://remote.buildbuddy.io
+common --grpc_keepalive_time=10s
+common --remote_timeout=30
+common --remote_cache_compression
+
+# The project key is public so contributors and fork PRs can use the cache.
+common --remote_header=x-buildbuddy-api-key=5CeVmFS0jDnutd00x9Xl

@@ -145,7 +145,7 @@ jobs:
 
       - name: Check production target without dev dependencies
         run: |
-          bazel --noworkspace_rc query //:bpf-linker \
+          bazel --noworkspace_rc --bazelrc=bazel/buildbuddy.bazelrc query //:bpf-linker \
             --ignore_dev_dependency --lockfile_mode=off
 
       - name: Test
@@ -156,7 +156,7 @@ jobs:
           # Bazel's default test toolchain requires the execution platform to
           # match the target platform constraints. Disable it because static
           # musl tests can run on glibc workers, with RISC-V using QEMU.
-          bazel --host_jvm_args=-Xmx4g test //... --config=ci \
+          bazel --host_jvm_args=-Xmx4g test //... --config=remote \
             ${{ matrix.test_options }} \
             --platforms=@rules_rs//rs/platforms:${{ matrix.target }} \
             --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false
@@ -454,7 +454,7 @@ jobs:
 
           bazel build //:release-archives \
             --config=release \
-            --config=ci
+            --config=remote
 
           mkdir -p dist
           # Rename bazel-out/<target>-opt-.../bin/bpf-linker-release[-debuginfo].tar.zst
@@ -468,7 +468,7 @@ jobs:
           done < <(bazel cquery //:release-archives \
             --output=files \
             --config=release \
-            --config=ci)
+            --config=remote)
 
       - uses: actions/upload-artifact@v7
         id: upload

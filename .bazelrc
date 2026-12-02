@@ -47,23 +47,19 @@ common:release --@rules_rust//rust/settings:extra_rustc_flag=-Cstrip=none
 # https://github.com/bazelbuild/rules_rust/pull/4186
 common:release --@rules_rust//rust/settings:skip_fission_for_rust
 
-# Keep remote connections healthy.
-common:remote --grpc_keepalive_time=10s
-common:remote --remote_timeout=30
+import %workspace%/bazel/buildbuddy.bazelrc
+
 common:remote --experimental_remote_execution_keepalive
 
 # Use BuildBuddy for all remote APIs.
 common:remote --bes_results_url=https://app.buildbuddy.io/invocation/
 common:remote --bes_backend=grpcs://remote.buildbuddy.io
-common:remote --experimental_remote_downloader=grpcs://remote.buildbuddy.io
-common:remote --remote_cache=grpcs://remote.buildbuddy.io
 common:remote --remote_executor=grpcs://remote.buildbuddy.io
 
 # Remote tests execute on Linux even when the Bazel client runs on Windows.
 common:remote --action_env=PATH=/bin:/usr/bin
 
 # Minimize network traffic
-common:remote --remote_cache_compression
 common:remote --remote_download_toplevel
 
 # Keep remote backends fed; throttling also waits for remote uploads.
@@ -76,10 +72,6 @@ common:remote --jobs=400
 # `bazel test` builds the right test binaries when host != exec.
 common:remote --extra_execution_platforms=//bazel/toolchains:rbe_x86_64_linux
 common:remote --platforms=@rules_rs//rs/platforms:x86_64-unknown-linux-gnu
-
-# Fork PRs use this intentionally public BuildBuddy key.
-common:ci --config=remote
-common:ci --remote_header=x-buildbuddy-api-key=5CeVmFS0jDnutd00x9Xl
 
 # Allow users to specify repo-specific personal settings.
 try-import %workspace%/.bazelrc.user

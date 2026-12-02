@@ -308,7 +308,7 @@ def build_archives(selected: str, bazel_args: list[str]) -> None:
         # Linkers using an older LLVM need native objects, not newer bitcode.
         subprocess.run(
             [
-                "bazel", "build", "--config=release", "--config=ci",
+                "bazel", "build", "--config=release", "--config=remote",
                 "--features=-thin_lto", "--remote_timeout=120", *bazel_args,
             ],
             check=True,
