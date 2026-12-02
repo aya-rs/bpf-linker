@@ -108,6 +108,13 @@ jobs:
       - name: Check Starlark
         run: bazel run //bazel/format:format.check
 
+      # Downstream modules omit bpf-linker's dev dependencies. Check that the
+      # linker still loads without them, leaving the development lockfile alone.
+      - name: Check production target without dev dependencies
+        run: |
+          bazel query //:bpf-linker \
+            --ignore_dev_dependency --lockfile_mode=off
+
       - run: taplo fmt --check
 
       - run: typos
@@ -143,13 +150,6 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-
-      # Downstream modules omit bpf-linker's dev dependencies. Check that the
-      # linker still loads without them, leaving the development lockfile alone.
-      - name: Check production target without dev dependencies
-        run: |
-          bazel query //:bpf-linker \
-            --ignore_dev_dependency --lockfile_mode=off
 
       - name: Test
         run: |
