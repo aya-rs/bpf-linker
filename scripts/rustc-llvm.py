@@ -342,6 +342,7 @@ def buildozer(*commands: str) -> str:
         [
             "bazel",
             "run",
+            *(["--config=ci"] if os.environ.get("GITHUB_ACTIONS") == "true" else []),
             "--lockfile_mode=error",
             "@buildifier_prebuilt//:buildozer",
             "--",

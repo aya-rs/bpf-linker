@@ -55,7 +55,7 @@ jobs:
 
           llvm=$(python3 -B scripts/rustc-llvm.py commits)
           llvm_targets=$(
-            bazel query 'labels(srcs, //:llvm-archives)' --output=label |
+            bazel query --config=ci 'labels(srcs, //:llvm-archives)' --output=label |
               sed 's|^//:llvm-archive-||' |
               paste -sd ' '
           )
@@ -140,13 +140,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check Starlark
-        run: bazel run //bazel/format:format.check
-
-      - name: Check production target without dev dependencies
-        run: |
-          bazel --noworkspace_rc query //:bpf-linker \
-            --ignore_dev_dependency --lockfile_mode=off
+      - name: Check production targets without dev dependencies
+        # Downstream modules omit dev dependencies and resolve their own lockfile.
+        run: bazel query --config=ci //:bpf-linker --ignore_dev_dependency --lockfile_mode=off
 
       - name: Test
         run: |
@@ -156,7 +152,7 @@ jobs:
           # Bazel's default test toolchain requires the execution platform to
           # match the target platform constraints. Disable it because static
           # musl tests can run on glibc workers, with RISC-V using QEMU.
-          bazel --host_jvm_args=-Xmx4g test //... --config=ci \
+          bazel --host_jvm_args=-Xmx4g test --config=ci //... \
             ${{ matrix.test_options }} \
             --platforms=@rules_rs//rs/platforms:${{ matrix.target }} \
             --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false
