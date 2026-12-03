@@ -6,6 +6,7 @@ load(
     "bpf_aux_library",
     "bpf_btf_test",
 )
+load("//bazel:starlark_sources.bzl", "starlark_sources")
 
 rust_test(
     name = "bpf-linker-link-ir-test",
@@ -163,3 +164,5 @@ bpf_btf_test(
     panic_handler = None,
     rustc_flags = ["-Clink-arg=$(execpath :anon-bc)"],
 )
+
+starlark_sources()

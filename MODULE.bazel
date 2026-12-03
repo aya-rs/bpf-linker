@@ -23,6 +23,13 @@ bazel_dep(name = "rules_shell", version = "0.8.0")
 bazel_dep(name = "tar.bzl", version = "0.10.4")
 bazel_dep(name = "with_cfg.bzl", version = "0.14.6")
 
+# rules_lint 2.7.2 omits REPO.bazel from its Starlark filename filter.
+single_version_override(
+    module_name = "aspect_rules_lint",
+    patch_strip = 1,
+    patches = ["//bazel:rules_lint_repo_bazel.patch"],
+)
+
 qemu = use_extension(
     "@rules_qemu//qemu/extension:qemu.bzl",
     "qemu",
