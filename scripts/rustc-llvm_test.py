@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+
 """Regression coverage for Rust toolchain and LLVM archive selection."""
 
 import importlib.util
@@ -7,7 +9,6 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-
 
 spec = importlib.util.spec_from_file_location(
     "rustc_llvm", Path(__file__).with_name("rustc-llvm.py")

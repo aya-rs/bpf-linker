@@ -22,7 +22,6 @@ from typing import NamedTuple
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-
 SHA = r"[0-9a-f]{40}"
 RELEASE = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 LLVM_SOURCE_COMMENT = "# @llvm-project follows the nightly_rust_toolchains pin below."
@@ -65,11 +64,9 @@ COMPATIBILITY_SOURCES = {
         patches=(
             "@llvm//3rd_party/llvm-project/21.x/patches:llvm-bazel9.patch",
             "@llvm//3rd_party/llvm-project/21.x/patches:windows_link_and_genrule.patch",
-            "@llvm//3rd_party/llvm-project/21.x/patches:"
-            "llvm-bazel-blake3-windows-gnu.patch",
+            "@llvm//3rd_party/llvm-project/21.x/patches:llvm-bazel-blake3-windows-gnu.patch",
             "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-extra.patch",
-            "@llvm//3rd_party/llvm-project/before23.x/patches:"
-            "llvm-abi-breaking-checks.patch",
+            "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-abi-breaking-checks.patch",
         ),
     ),
     22: Source(
@@ -79,11 +76,9 @@ COMPATIBILITY_SOURCES = {
         integrity="sha256-J/MaZjkCPZDNdUwd5C2PnXfMDD3v83iW+IwTRsbD85Y=",
         patches=(
             "@llvm//3rd_party/llvm-project/22.x/patches:windows_link_and_genrule.patch",
-            "@llvm//3rd_party/llvm-project/22.x/patches:"
-            "llvm-bazel-blake3-windows-gnu.patch",
+            "@llvm//3rd_party/llvm-project/22.x/patches:llvm-bazel-blake3-windows-gnu.patch",
             "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-extra.patch",
-            "@llvm//3rd_party/llvm-project/before23.x/patches:"
-            "llvm-abi-breaking-checks.patch",
+            "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-abi-breaking-checks.patch",
         ),
     ),
 }
@@ -265,9 +260,11 @@ def select_llvm(text: str, source: Source) -> str:
             "LLVM integrity",
         ),
         (
-            r'^    patches = (?:\[\]|'
-            r'\["@llvm//[^\n]+"\]|\[\n'
-            r'(?:        "@llvm//[^\n]+",\n)+    \]),$',
+            (
+                r'^    patches = (?:\[\]|'
+                r'\["@llvm//[^\n]+"\]|\[\n'
+                r'(?:        "@llvm//[^\n]+",\n)+    \]),$'
+            ),
             f"    patches = [\n{patches}\n    ],",
             "LLVM patches",
         ),
@@ -277,10 +274,14 @@ def select_llvm(text: str, source: Source) -> str:
             "LLVM strip prefix",
         ),
         (
-            rf'^    urls = \["https://github\.com/[^/]+/llvm-project/archive/'
-            rf'{SHA}\.tar\.gz"\],$',
-            f'    urls = ["https://github.com/{source.repository}/archive/'
-            f'{source.commit}.tar.gz"],',
+            (
+                rf'^    urls = \["https://github\.com/[^/]+/llvm-project/archive/'
+                rf'{SHA}\.tar\.gz"\],$'
+            ),
+            (
+                f'    urls = ["https://github.com/{source.repository}/archive/'
+                f'{source.commit}.tar.gz"],'
+            ),
             "LLVM archive",
         ),
     )
@@ -348,6 +349,7 @@ def buildozer(*commands: str) -> str:
             "-f",
             "-",
         ],
+        check=False,
         input="\n".join(commands) + "\n",
         stdout=subprocess.PIPE,
         text=True,
