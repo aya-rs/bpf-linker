@@ -52,7 +52,7 @@ jobs:
             # Cargo-only Renovate PRs don't refresh Bazel's crate facts. This
             # Rust toolchain update picks up those changes.
             # https://github.com/renovatebot/renovate/discussions/47308#discussioncomment-19148695
-            bazel mod deps --lockfile_mode=update
+            bazel mod deps --config=ci --lockfile_mode=update
             toolchains=$(jq -c .toolchains <<< "$candidate")
             commit=$(jq -r '.["llvm-commit"]' <<< "$candidate")
             printf 'toolchains=%s\nllvm-commit=%s\n' \
