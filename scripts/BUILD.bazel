@@ -1,5 +1,6 @@
 load("@rules_python//python:py_test.bzl", "py_test")
-load("//bazel:python_lint.bzl", "ruff_test", "ty_test")
+load("//bazel:starlark_sources.bzl", "starlark_sources")
+load(":lint.bzl", "ruff_test", "ty_test")
 
 filegroup(
     name = "python",
@@ -37,3 +38,5 @@ py_test(
     main = "rustc-llvm_test.py",
     python_version = "3.10",
 )
+
+starlark_sources()
