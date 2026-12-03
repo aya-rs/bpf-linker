@@ -1,3 +1,4 @@
+load("//bazel:starlark_sources.bzl", "starlark_sources")
 load(":qemu_runner.bzl", "qemu_runner")
 
 exports_files([
@@ -10,3 +11,5 @@ qemu_runner(
     target_platform = "@rules_rs//rs/platforms:riscv64gc-unknown-linux-musl",
     visibility = ["//visibility:public"],
 )
+
+starlark_sources()
