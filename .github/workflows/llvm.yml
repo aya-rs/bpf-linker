@@ -70,7 +70,9 @@ jobs:
         if: steps.artifact-restore.outputs.missing == 'true'
         # A PR consumer only retrieves the archive for its own target.
         run: >-
-          python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR" //:llvm-archives
+          python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR"
+          --build_metadata=COMMIT_STATUS_LABEL="Build LLVM $LLVM_MAJOR archives"
+          //:llvm-archives
           ${{ github.event_name == 'pull_request' && '--remote_download_minimal' || '' }}
 
       - uses: actions/upload-artifact@v7
