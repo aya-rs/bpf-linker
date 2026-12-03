@@ -338,12 +338,17 @@ def read_candidates(text: str) -> dict[Channel, Candidate]:
     return {channel: read_candidate(value[channel], channel) for channel in Channel}
 
 
-def buildozer(*commands: str) -> str:
+def buildozer(status_label: str, *commands: str) -> str:
+    ci_flags = (
+        ["--config=ci", f"--build_metadata=COMMIT_STATUS_LABEL={status_label}"]
+        if os.environ.get("GITHUB_ACTIONS") == "true"
+        else []
+    )
     result = subprocess.run(
         [
             "bazel",
             "run",
-            *(["--config=ci"] if os.environ.get("GITHUB_ACTIONS") == "true" else []),
+            *ci_flags,
             "--lockfile_mode=error",
             "@buildifier_prebuilt//:buildozer",
             "--",
@@ -361,8 +366,9 @@ def buildozer(*commands: str) -> str:
     return result.stdout
 
 
-def current_toolchains() -> dict[Channel, str]:
+def current_toolchains(status_label: str) -> dict[Channel, str]:
     versions = buildozer(
+        status_label,
         *(f"print version|{MODULE}:{channel}_rust_toolchains" for channel in Channel)
     ).splitlines()
     if len(versions) != len(Channel):
@@ -406,7 +412,7 @@ def resolve_selection(
 def update_toolchains(
     pin: LlvmPin, candidates: dict[Channel, Candidate]
 ) -> dict[str, object] | None:
-    current = current_toolchains()
+    current = current_toolchains("Read Rust toolchain pins for update")
     resolved = {
         channel: resolve_selection(previous, channel, pin, candidates[channel])
         for channel, previous in current.items()
@@ -443,7 +449,7 @@ def update_toolchains(
     if not edits:
         return None
     # Resolve and validate every channel before writing the declarations once.
-    buildozer(*edits)
+    buildozer("Update Rust toolchain pins", *edits)
     return {
         "toolchains": {
             channel: {
@@ -470,7 +476,7 @@ def main() -> None:
     arguments = parser.parse_args()
 
     if arguments.command == "toolchains":
-        print(json.dumps(current_toolchains()))
+        print(json.dumps(current_toolchains("Read Rust toolchain pins")))
         return
     text = MODULE.read_text()
     pin = read_pin(text)
