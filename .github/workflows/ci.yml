@@ -55,7 +55,9 @@ jobs:
 
           llvm=$(python3 -B scripts/rustc-llvm.py commits)
           llvm_targets=$(
-            bazel query --config=ci 'labels(srcs, //:llvm-archives)' --output=label |
+            bazel query --config=ci \
+              --build_metadata=COMMIT_STATUS_LABEL="List LLVM archive targets" \
+              'labels(srcs, //:llvm-archives)' --output=label |
               sed 's|^//:llvm-archive-||' |
               paste -sd ' '
           )
@@ -142,20 +144,22 @@ jobs:
 
       - name: Check production targets without dev dependencies
         # Downstream modules omit dev dependencies and resolve their own lockfile.
-        run: bazel query --config=ci //:bpf-linker --ignore_dev_dependency --lockfile_mode=off
+        run: >-
+          bazel query --config=ci
+          --build_metadata=COMMIT_STATUS_LABEL="Check production targets (${{ matrix.os }}, ${{ matrix.target }})"
+          --ignore_dev_dependency --lockfile_mode=off //:bpf-linker
 
       - name: Test
-        run: |
-          set -euo pipefail
-
-          # The default JVM heap is under 2 GB on 7 GB macOS runners.
-          # Bazel's default test toolchain requires the execution platform to
-          # match the target platform constraints. Disable it because static
-          # musl tests can run on glibc workers, with RISC-V using QEMU.
-          bazel --host_jvm_args=-Xmx4g test --config=ci //... \
-            ${{ matrix.test_options }} \
-            --platforms=@rules_rs//rs/platforms:${{ matrix.target }} \
-            --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false
+        # The default JVM heap is under 2 GB on 7 GB macOS runners.
+        # Bazel's default test toolchain requires the execution platform to
+        # match the target platform constraints. Disable it because static
+        # musl tests can run on glibc workers, with RISC-V using QEMU.
+        run: >-
+          bazel --host_jvm_args=-Xmx4g test --config=ci
+          --build_metadata=COMMIT_STATUS_LABEL="Test (${{ matrix.os }}, ${{ matrix.target }})" //...
+          ${{ matrix.test_options }}
+          --platforms=@rules_rs//rs/platforms:${{ matrix.target }}
+          --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false
 
   build:
     permissions:
@@ -270,7 +274,9 @@ jobs:
           elif [[ $GITHUB_EVENT_NAME == pull_request && $error == *": not found" ]]; then
             # PRs cannot publish to GHCR. Reuse the producer's Bazel build
             # and download only the archive for this target.
-            python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR" "//:llvm-archive-${TARGET}"
+            python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR" \
+              --build_metadata=COMMIT_STATUS_LABEL="Restore LLVM $LLVM_MAJOR ($TARGET, ${{ matrix.toolchain }})" \
+              "//:llvm-archive-${TARGET}"
             tar --zstd -xf "bazel-bin/llvm-archive-${TARGET}.tar.zst" -C "$LLVM_INSTALL_DIR"
           else
             printf '%s\n' "$error" >&2
@@ -449,6 +455,7 @@ jobs:
           set -euo pipefail
 
           bazel build //:release-archives \
+            --build_metadata=COMMIT_STATUS_LABEL="Build release archives" \
             --config=release \
             --config=ci
 
@@ -462,6 +469,7 @@ jobs:
             archive_suffix="${archive_name#bpf-linker-release}"
             install -m 0644 "$src" "dist/bpf-linker-${target}${archive_suffix}"
           done < <(bazel cquery //:release-archives \
+            --build_metadata=COMMIT_STATUS_LABEL="List release archives" \
             --output=files \
             --config=release \
             --config=ci)
