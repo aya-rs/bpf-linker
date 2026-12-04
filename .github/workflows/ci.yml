@@ -114,10 +114,8 @@ jobs:
 
       - run: cargo clippy --features llvm-23,no-llvm-linking --all-targets --workspace -- --deny warnings
 
-
   bazel:
-    needs: prepare
-    name: bazel (${{ matrix.os }}, ${{ matrix.target }})
+    name: bazel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -125,17 +123,6 @@ jobs:
         os:
           - ubuntu-latest
           - macos-latest
-        target:
-          - riscv64gc-unknown-linux-musl
-          - x86_64-unknown-linux-gnu
-          - x86_64-unknown-linux-musl
-        include:
-          # QEMU requires RISC-V binaries; exclude shell and Python launchers.
-          - target: riscv64gc-unknown-linux-musl
-            test_options: >-
-              --run_under=//bazel:qemu-riscv64
-              --test_lang_filters=rust
-              --build_tests_only
     defaults:
       run:
         shell: bash
@@ -143,23 +130,15 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Check production targets without dev dependencies
-        # Downstream modules omit dev dependencies and resolve their own lockfile.
         run: >-
-          bazel query --config=ci
-          --build_metadata=COMMIT_STATUS_LABEL="Check production targets (${{ matrix.os }}, ${{ matrix.target }})"
-          --ignore_dev_dependency --lockfile_mode=off //:bpf-linker
+          bash .github/scripts/ci-bazel.sh query --config=ci
+          --build_metadata=COMMIT_STATUS_LABEL="Check production targets (${{ matrix.os }})"
 
       - name: Test
         # The default JVM heap is under 2 GB on 7 GB macOS runners.
-        # Bazel's default test toolchain requires the execution platform to
-        # match the target platform constraints. Disable it because static
-        # musl tests can run on glibc workers, with RISC-V using QEMU.
         run: >-
-          bazel --host_jvm_args=-Xmx4g test --config=ci
-          --build_metadata=COMMIT_STATUS_LABEL="Test (${{ matrix.os }}, ${{ matrix.target }})" //...
-          ${{ matrix.test_options }}
-          --platforms=@rules_rs//rs/platforms:${{ matrix.target }}
-          --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false
+          bash .github/scripts/ci-bazel.sh --host_jvm_args=-Xmx4g test --config=ci
+          --build_metadata=COMMIT_STATUS_LABEL="Test (${{ matrix.os }})"
 
   build:
     permissions:

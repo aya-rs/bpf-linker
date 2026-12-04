@@ -31,7 +31,8 @@ def _crate_name(src):
 def bpf_aux_library(
         name,
         src,
-        rustc_flags = []):
+        rustc_flags = [],
+        target_compatible_with = []):
     """Declares a Rust library used by a BPF linker fixture."""
     rust_library(
         name = name,
@@ -39,6 +40,7 @@ def bpf_aux_library(
         crate_name = _crate_name(src),
         crate_root = src,
         rustc_flags = rustc_flags,
+        target_compatible_with = target_compatible_with,
     )
 
 def bpf_assembly_test(
