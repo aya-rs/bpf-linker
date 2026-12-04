@@ -1,9 +1,15 @@
+load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:starlark_sources.bzl", "starlark_sources")
 load("//scripts:lint.bzl", "buildifier_test")
 
 buildifier_test(
     name = "format_test",
     srcs = ["//:starlark_sources"],
+)
+
+ci_tests(
+    name = "ci",
+    visibility = ["//:__subpackages__"],
 )
 
 starlark_sources()
