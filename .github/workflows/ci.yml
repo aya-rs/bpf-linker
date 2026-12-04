@@ -122,20 +122,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - macos-latest
+        # Fork repositories need their own BuildBuddy link for push CI.
+        # GitHub Actions supplies Linux CI for fork-owned runs.
+        # Releases also run here because BuildBuddy has no release trigger.
+        os: >-
+          ${{ fromJSON((github.event_name == 'release' || github.event.repository.fork)
+          && '["ubuntu-latest","macos-latest"]' || '["macos-latest"]') }}
         target:
           - riscv64gc-unknown-linux-musl
           - x86_64-unknown-linux-gnu
           - x86_64-unknown-linux-musl
-        include:
-          # QEMU requires RISC-V binaries; exclude shell and Python launchers.
-          - target: riscv64gc-unknown-linux-musl
-            test_options: >-
-              --run_under=//bazel:qemu-riscv64
-              --test_lang_filters=rust
-              --build_tests_only
     defaults:
       run:
         shell: bash
@@ -143,7 +139,6 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Check production targets without dev dependencies
-        # Downstream modules omit dev dependencies and resolve their own lockfile.
         run: >-
           bazel query --config=ci
           --build_metadata=COMMIT_STATUS_LABEL="Check production targets (${{ matrix.os }}, ${{ matrix.target }})"
@@ -151,15 +146,10 @@ jobs:
 
       - name: Test
         # The default JVM heap is under 2 GB on 7 GB macOS runners.
-        # Bazel's default test toolchain requires the execution platform to
-        # match the target platform constraints. Disable it because static
-        # musl tests can run on glibc workers, with RISC-V using QEMU.
         run: >-
+          bash .github/scripts/ci-bazel-test.sh ${{ matrix.target }}
           bazel --host_jvm_args=-Xmx4g test --config=ci
-          --build_metadata=COMMIT_STATUS_LABEL="Test (${{ matrix.os }}, ${{ matrix.target }})" //...
-          ${{ matrix.test_options }}
-          --platforms=@rules_rs//rs/platforms:${{ matrix.target }}
-          --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false
+          --build_metadata=COMMIT_STATUS_LABEL="Test (${{ matrix.os }}, ${{ matrix.target }})"
 
   build:
     permissions:
