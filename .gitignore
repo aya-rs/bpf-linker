@@ -1,5 +1,7 @@
 /target
 /bazel-*
+/bazel-remote-grpc.log
+/execution_log.binpb.zst
 .vscode/settings.json
 *.swp
 .bazelrc.user
