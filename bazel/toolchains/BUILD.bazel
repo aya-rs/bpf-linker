@@ -1,4 +1,5 @@
 load("@rules_rs//rs/toolchains:declare_rustc_toolchains.bzl", "declare_rustc_toolchains")
+load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:starlark_sources.bzl", "starlark_sources")
 
 # Bazel selects this platform for BuildBuddy remote execution.
@@ -26,6 +27,11 @@ declare_rustc_toolchains(
     bpf_linker = "//:bpf-linker",
     edition = "2024",
     version = "1.96.0",
+)
+
+ci_tests(
+    name = "ci",
+    visibility = ["//bazel/ci:__pkg__"],
 )
 
 starlark_sources()

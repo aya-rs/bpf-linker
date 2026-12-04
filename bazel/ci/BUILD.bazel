@@ -1,0 +1,29 @@
+load("@bazel_lib//lib:transitions.bzl", "platform_transition_filegroup")
+load("//bazel:starlark_sources.bzl", "starlark_sources")
+
+CI_PACKAGES = [
+    "//",
+    "//bazel",
+    "//bazel/format",
+    "//bazel/toolchains",
+    "//platforms",
+    "//scripts",
+    "//tests",
+]
+
+test_suite(
+    name = "cross-tests",
+    tags = ["manual"],
+    tests = [package + ":ci" for package in CI_PACKAGES],
+)
+
+# The musl invocation also built non-test targets matched by //....
+platform_transition_filegroup(
+    name = "musl-build",
+    testonly = True,
+    srcs = [package + ":ci-build" for package in CI_PACKAGES],
+    tags = ["manual"],
+    target_platform = "@rules_rs//rs/platforms:x86_64-unknown-linux-musl",
+)
+
+starlark_sources()

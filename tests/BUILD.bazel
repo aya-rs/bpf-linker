@@ -1,5 +1,6 @@
 load("@bazel_lib//lib:run_binary.bzl", "run_binary")
 load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("//bazel:ci_tests.bzl", "ci_tests")
 load(
     "//bazel:defs.bzl",
     "bpf_assembly_test",
@@ -163,6 +164,11 @@ bpf_btf_test(
     compile_data = [":anon-bc"],
     panic_handler = None,
     rustc_flags = ["-Clink-arg=$(execpath :anon-bc)"],
+)
+
+ci_tests(
+    name = "ci",
+    visibility = ["//bazel/ci:__pkg__"],
 )
 
 starlark_sources()
