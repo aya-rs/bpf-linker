@@ -107,7 +107,7 @@ dependencies = [
  "llvm-sys 221.1.3",
  "llvm-sys 231.0.3",
  "log",
- "object 0.41.0",
+ "object",
  "regex",
  "rustc-build-sysroot",
  "scopeguard",
@@ -129,7 +129,7 @@ dependencies = [
  "clap",
  "goblin",
  "memmap2",
- "object 0.40.0",
+ "object",
  "regex",
  "scroll",
  "scroll_derive",
@@ -591,15 +591,6 @@ dependencies = [
  "flate2",
  "memchr",
  "ruzstd",
-]
-
-[[package]]
-name = "object"
-version = "0.41.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11dbdb66876026054e4ffc8d757d862bdf5df5aebd5c0b95a41f17832a94f7d2"
-dependencies = [
- "memchr",
 ]
 
 [[package]]
