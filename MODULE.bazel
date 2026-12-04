@@ -7,22 +7,22 @@ bazel_dep(name = "aspect_rules_lint", version = "2.9.1", dev_dependency = True)
 bazel_dep(name = "buildifier_prebuilt", version = "10.2.0", dev_dependency = True)
 
 bazel_dep(name = "llvm", version = "0.8.27")
-bazel_dep(name = "bazel_lib", version = "3.2.2")
+bazel_dep(name = "bazel_lib", version = "3.9.0")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "rules_cc", version = "0.2.25")
+bazel_dep(name = "rules_cc", version = "0.2.29")
 
 bazel_dep(
     name = "rules_python",
-    version = "1.8.0",
+    version = "2.5.2",
     dev_dependency = True,
 )
 
 bazel_dep(name = "rules_qemu", version = "0.3.0")
 bazel_dep(name = "rules_rs", version = "0.2.6")
-bazel_dep(name = "rules_shell", version = "0.8.0")
-bazel_dep(name = "tar.bzl", version = "0.10.4")
+bazel_dep(name = "rules_shell", version = "0.10.0")
+bazel_dep(name = "tar.bzl", version = "0.10.9")
 bazel_dep(name = "toml2json", version = "0.0.29")
-bazel_dep(name = "with_cfg.bzl", version = "0.14.6")
+bazel_dep(name = "with_cfg.bzl", version = "1.1.0")
 
 # Buildifier must find its sibling runfiles tree when invoked by a lint action.
 single_version_override(
