@@ -135,15 +135,15 @@ def _bpf_filecheck_test(
         "@llvm-project//llvm:FileCheck",
     ]
     env = {
-        "ARTIFACT": "$(location %s)" % bpf_name,
-        "CHECKS": "$(location %s)" % src,
+        "ARTIFACT": "$(rootpath %s)" % bpf_name,
+        "CHECKS": "$(rootpath %s)" % src,
         "CHECK_PREFIXES": check_prefixes or "-",
-        "FILECHECK": "$(location @llvm-project//llvm:FileCheck)",
+        "FILECHECK": "$(rootpath @llvm-project//llvm:FileCheck)",
         "MODE": "btf" if btf else "assembly",
     }
     if btf:
         data.append("@crates//:btfdump__btf")
-        env["BTFDUMP"] = "$(location @crates//:btfdump__btf)"
+        env["BTFDUMP"] = "$(rootpath @crates//:btfdump__btf)"
 
     # filecheck_wrapper.sh runs btfdump before FileCheck for BTF tests.
     sh_test(

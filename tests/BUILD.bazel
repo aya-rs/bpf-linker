@@ -64,7 +64,7 @@ run_binary(
         "-emit-llvm",
         "-o",
         "$@",
-        "$(location c/anon.c)",
+        "$(execpath c/anon.c)",
     ],
     tool = "@llvm//tools:clang",
 )
