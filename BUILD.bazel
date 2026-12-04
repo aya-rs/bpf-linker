@@ -4,6 +4,7 @@ load("@rules_cc//cc:defs.bzl", "cc_library", "cc_shared_library")
 load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
 load("@rules_rs//rs:rust_library.bzl", "rust_library")
 load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:llvm_archive.bzl", "llvm_archive", "llvm_archive_for_platform")
 load(
     "//bazel:release.bzl",
@@ -220,6 +221,11 @@ filegroup(
         ]
     ],
     tags = ["manual"],
+)
+
+ci_tests(
+    name = "ci",
+    visibility = ["//:__subpackages__"],
 )
 
 starlark_sources()

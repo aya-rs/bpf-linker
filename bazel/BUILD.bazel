@@ -1,3 +1,4 @@
+load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:starlark_sources.bzl", "starlark_sources")
 load(":qemu_runner.bzl", "qemu_runner")
 
@@ -10,6 +11,11 @@ qemu_runner(
     name = "qemu-riscv64",
     target_platform = "@rules_rs//rs/platforms:riscv64gc-unknown-linux-musl",
     visibility = ["//visibility:public"],
+)
+
+ci_tests(
+    name = "ci",
+    visibility = ["//:__subpackages__"],
 )
 
 starlark_sources()

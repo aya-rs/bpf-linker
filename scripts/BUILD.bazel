@@ -1,4 +1,5 @@
 load("@rules_python//python:py_test.bzl", "py_test")
+load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:starlark_sources.bzl", "starlark_sources")
 load(":lint.bzl", "ruff_test", "ty_test")
 
@@ -37,6 +38,11 @@ py_test(
     env = {"PYTHONDONTWRITEBYTECODE": "1"},
     main = "rustc-llvm_test.py",
     python_version = "3.10",
+)
+
+ci_tests(
+    name = "ci",
+    visibility = ["//:__subpackages__"],
 )
 
 starlark_sources()
