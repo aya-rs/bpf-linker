@@ -13,6 +13,16 @@ platform(
 )
 
 platform(
+    name = "ci_x86_64_gnu",
+    # Hermetic LLVM defaults to glibc 2.28, which can add symbol requirements
+    # the default BuildBuddy workflow VM cannot satisfy. Use the 2.17 ABI
+    # for CI binaries and tools while leaving the runtime image to BuildBuddy.
+    constraint_values = ["@llvm//constraints/libc:gnu.2.17"],
+    parents = ["@rules_rs//rs/platforms:x86_64-unknown-linux-gnu"],
+    visibility = ["//visibility:public"],
+)
+
+platform(
     name = "ci_riscv64_musl",
     flags = ["--run_under=//bazel:qemu-riscv64"],
     parents = ["@rules_rs//rs/platforms:riscv64gc-unknown-linux-musl"],

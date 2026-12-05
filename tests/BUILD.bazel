@@ -60,6 +60,10 @@ run_binary(
         "-target",
         "bpf",
         "-g",
+        # nightly/btf/assembly/anon_struct_c.rs links anon.bc via compile-flags.
+        # Bazel sets a relative debug directory so the linked fixture does not
+        # embed the compiler sandbox path.
+        "-fdebug-compilation-dir=.",
         "-c",
         "-emit-llvm",
         "-o",
