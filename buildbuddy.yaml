@@ -10,8 +10,6 @@ actions:
     steps:
       - run: bash .github/scripts/ci-bazel.sh query --config=remote
   - name: Bazel (Linux)
-    # BPF fixture builds run the Rust process wrapper on the workflow VM.
-    container_image: ubuntu-20.04
     triggers: *triggers
     # The test graph extracts the Rust compiler sources for BPF targets.
     resource_requests:
@@ -19,7 +17,6 @@ actions:
     steps:
       - run: bash .github/scripts/ci-bazel.sh test --config=remote
   - name: Nondeterminism check
-    container_image: ubuntu-20.04
     triggers:
       schedule:
         crons:

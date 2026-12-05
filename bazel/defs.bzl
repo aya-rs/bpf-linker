@@ -102,6 +102,9 @@ def _bpf_filecheck_test(
         check_prefixes = ""):
     fixture_name = name + "-fixture"
     bpf_name = fixture_name + "-bpfel"
+
+    # The macOS CI job exercises the native linker on its own runner.
+    native_macos = "@platforms//os:osx" in HOST_CONSTRAINTS
     rust_kwargs = {
         "name": bpf_name,
         "crate_name": crate_name or _crate_name(src),
@@ -109,17 +112,10 @@ def _bpf_filecheck_test(
         "compile_data": compile_data,
         "deps": deps,
         "edition": "2021",
-        # Exercise the native bpf-linker on each CI host. Its dependencies may
-        # still build remotely, but this rustc invocation must execute locally.
-        # We must both mark it compatible with host and tag it no-remote-exec
-        # due to Bazel quirks.
-        "exec_compatible_with": HOST_CONSTRAINTS,
+        "exec_compatible_with": HOST_CONSTRAINTS if native_macos else [],
         "rustc_flags": rustc_flags,
         "srcs": [src],
-        "tags": [
-            "manual",
-            "no-remote-exec",
-        ],
+        "tags": ["manual"] + (["no-remote-exec"] if native_macos else []),
     }
     if crate_type == "cdylib":
         rust_bpf_shared_library(**rust_kwargs)

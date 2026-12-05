@@ -60,6 +60,8 @@ run_binary(
         "-target",
         "bpf",
         "-g",
+        # Keep the bitcode independent of the sandbox that compiled it.
+        "-fdebug-compilation-dir=.",
         "-c",
         "-emit-llvm",
         "-o",
