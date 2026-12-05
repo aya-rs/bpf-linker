@@ -13,6 +13,13 @@ platform(
 )
 
 platform(
+    name = "ci_x86_64_gnu",
+    constraint_values = ["@llvm//constraints/libc:gnu.2.17"],
+    parents = ["@rules_rs//rs/platforms:x86_64-unknown-linux-gnu"],
+    visibility = ["//visibility:public"],
+)
+
+platform(
     name = "ci_riscv64_musl",
     flags = ["--run_under=//bazel:qemu-riscv64"],
     parents = ["@rules_rs//rs/platforms:riscv64gc-unknown-linux-musl"],
