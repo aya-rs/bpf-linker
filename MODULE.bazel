@@ -55,6 +55,13 @@ cargo_toml_version(
 python = use_extension("@rules_python//python/extensions:python.bzl", "python", dev_dependency = True)
 python.toolchain(python_version = "3.10")
 
+rules_python_config = use_extension(
+    "@rules_python//python/extensions:config.bzl",
+    "config",
+    dev_dependency = True,
+)
+rules_python_config.explicit_init_py(default = True)
+
 # @llvm-project follows the nightly_rust_toolchains pin below.
 llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
 llvm.configure(targets = [
