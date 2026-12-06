@@ -108,7 +108,7 @@ def _bpf_filecheck_test(
         "crate_root": src,
         "compile_data": compile_data,
         "deps": deps,
-        "edition": "2021",
+        "edition": "2024",
         # Exercise the native bpf-linker on each CI host. Its dependencies may
         # still build remotely, but this rustc invocation must execute locally.
         # We must both mark it compatible with host and tag it no-remote-exec
