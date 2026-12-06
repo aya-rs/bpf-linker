@@ -1,5 +1,5 @@
 load("@cargo_toml_version//:version.bzl", "VERSION")
-load("@crates//:defs.bzl", "aliases", "all_crate_deps")
+load("@crates//bpf-linker:data.bzl", "aliases", "all_crate_deps")
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_shared_library")
 load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
 load("@rules_rs//rs:rust_library.bzl", "rust_library")

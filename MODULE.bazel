@@ -125,6 +125,8 @@ crate.from_cargo(
     name = "crates",
     cargo_lock = "//:Cargo.lock",
     cargo_toml = "//:Cargo.toml",
+    incompatible_no_root_alias_targets = True,
+    incompatible_no_root_crate_data = True,
     # Any platform that is a potential target or exec platform for Rust
     # compilations must be included here, so we can properly evaluate
     # `cfg(target)` features and dependencies for them in the third party
