@@ -10,12 +10,12 @@
 extern crate loop_panic_handler;
 
 // The IR fixture supplies declaration debug info that Rust does not emit.
-extern "C" {
+unsafe extern "C" {
     fn call_external(value: i32) -> i32;
 }
 
-#[no_mangle]
-#[link_section = "tc"]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = "tc")]
 pub fn program(value: i32) -> i32 {
     unsafe { call_external(value) }
 }

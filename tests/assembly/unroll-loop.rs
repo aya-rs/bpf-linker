@@ -8,7 +8,7 @@
 // aux-build: loop-panic-handler.rs
 extern crate loop_panic_handler;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 fn foo(arg: &mut u64) {
     for i in 0..=200 {
         *arg += *arg + i;

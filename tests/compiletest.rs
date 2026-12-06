@@ -40,6 +40,7 @@ where
         llvm_filecheck_preprocess: Some(prepare_filecheck_input),
         mode,
         src_base: PathBuf::from(format!("tests/{mode}")),
+        edition: Some("2024".to_owned()),
         ..Default::default()
     };
     config.link_deps();

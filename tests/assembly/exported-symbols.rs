@@ -3,7 +3,7 @@
 //[cdylib] compile-flags: --crate-type cdylib
 //[bin] compile-flags: --crate-type bin
 //
-// When compiling cdylibs or bins, only #[no_mangle] symbols are exported.
+// When compiling cdylibs or bins, only #[unsafe(no_mangle)] symbols are exported.
 //
 // Dylibs aren't supported, since they re-export all public symbols of all statically linked
 // dependencies. In practice that means that all of the core crate is re-exported, which crashes the
@@ -24,7 +24,7 @@ extern crate dep_exports as dep;
 
 pub use dep::dep_public_symbol as local_re_exported;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 fn local_no_mangle() -> u8 {
     dep::dep_public_symbol()
 }
@@ -33,7 +33,7 @@ pub fn local_public() -> u8 {
     dep::dep_public_symbol()
 }
 
-// #[no_mangle] symbols are exported
+// #[unsafe(no_mangle)] symbols are exported
 // CHECK: .globl local_no_mangle
 // CHECK: .globl dep_no_mangle
 

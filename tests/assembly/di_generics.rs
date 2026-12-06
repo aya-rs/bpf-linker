@@ -11,23 +11,23 @@ struct Foo<T> {
     x: T,
 }
 
-#[no_mangle]
-#[link_section = "maps"]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = "maps")]
 static mut FOO: Foo<u32> = Foo { x: 0 };
 
 struct Bar<T> {
     x: T,
 }
 
-#[no_mangle]
-#[link_section = "maps"]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = "maps")]
 static mut BAR: Bar<Foo<u32>> = Bar { x: Foo { x: 0 } };
 
 // NOTE(vadorovsky): I couldn't come up with any simpler example of function
 // with generic which wouldn't get inlined.
 
-#[no_mangle]
-#[link_section = "uprobe/connect"]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = "uprobe/connect")]
 pub fn connect() -> u32 {
     my_function(1, 2)
 }

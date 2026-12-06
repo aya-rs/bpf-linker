@@ -8,7 +8,7 @@
 #![no_std]
 #![no_main]
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 static EXPECTED_FOO: i32 = 0;
 
 /// A binding to the struct from C code.
@@ -23,11 +23,11 @@ pub struct Incognito {
     pub foo: i32,
 }
 
-extern "C" {
+unsafe extern "C" {
     pub fn incognito_foo(i: *const Incognito) -> i32;
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn get_foo(i: *const Incognito) -> i32 {
     unsafe { incognito_foo(i) }
 }

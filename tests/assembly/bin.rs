@@ -12,12 +12,12 @@ extern crate loop_panic_handler;
 // aux-build: dep-section.rs
 extern crate dep_section;
 
-#[no_mangle]
-#[link_section = "uprobe/connect"]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = "uprobe/connect")]
 pub fn connect() {}
 
-#[no_mangle]
-#[link_section = "maps/counter"]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = "maps/counter")]
 static mut COUNTER: u32 = 0;
 
 // CHECK: .section "uprobe/connect","ax"

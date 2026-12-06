@@ -11,7 +11,7 @@ extern crate dep_exports as dep;
 
 pub use dep::dep_public_symbol as local_re_exported;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 fn local_no_mangle(_arg1: u32, _arg2: u32) -> u8 {
     local_public(_arg1, _arg2)
 }
@@ -34,7 +34,7 @@ fn inline_function_2(v: u8) -> u8 {
     inline_function_1(v)
 }
 
-// #[no_mangle] functions keep linkage=global
+// #[unsafe(no_mangle)] functions keep linkage=global
 // CHECK-DAG: <FUNC> 'local_no_mangle' --> global [{{[0-9]+}}
 
 // check that parameter names are preserved
@@ -46,5 +46,5 @@ fn inline_function_2(v: u8) -> u8 {
 // CHECK-DAG: <FUNC> '{{.*}}local_public{{.*}}' --> static
 // CHECK-DAG: <FUNC> '{{.*}}dep_public_symbol{{.*}}' --> static
 
-// #[no_mangle] is honored for dep functions
+// #[unsafe(no_mangle)] is honored for dep functions
 // CHECK-DAG: <FUNC> 'dep_no_mangle' --> global

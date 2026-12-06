@@ -8,8 +8,8 @@
 // aux-build: loop-panic-handler.rs
 extern crate loop_panic_handler;
 
-#[no_mangle]
-#[link_section = "uprobe/connect"]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = "uprobe/connect")]
 pub fn connect() {}
 
 // We check the BTF dump out of btfdump

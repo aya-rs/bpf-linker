@@ -188,7 +188,7 @@ impl<'ctx> DISanitizer<'ctx> {
         }
     }
 
-    // Make it so that only exported definitions (programs marked as #[no_mangle]) get BTF
+    // Make it so that only exported definitions (programs marked as #[unsafe(no_mangle)]) get BTF
     // linkage=global. For all other definitions we want linkage=static. This avoids issues like:
     //
     //     Global function write() doesn't return scalar. Only those are supported.

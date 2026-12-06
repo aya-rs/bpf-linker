@@ -18,18 +18,18 @@ pub enum DataCarryingEnum {
     Third(u32),
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static A: SimpleEnum = SimpleEnum::First;
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static B: SimpleEnum = SimpleEnum::Second;
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static C: SimpleEnum = SimpleEnum::Third;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static X: DataCarryingEnum = DataCarryingEnum::First { a: 54, b: -23 };
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static Y: DataCarryingEnum = DataCarryingEnum::Second(54, -23);
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static Z: DataCarryingEnum = DataCarryingEnum::Third(36);
 
 // The data-carrying enum and its variants should be included in BTF.

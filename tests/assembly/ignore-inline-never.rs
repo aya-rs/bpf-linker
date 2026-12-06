@@ -16,8 +16,8 @@ fn actually_inlined(a: u64) -> u64 {
     a + 42
 }
 
-#[no_mangle]
-#[link_section = "uprobe/fun"]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = "uprobe/fun")]
 pub extern "C" fn fun(a: u64) -> u64 {
     // CHECK-LABEL: fun:
     actually_inlined(a)
