@@ -88,6 +88,10 @@ pub enum LinkerError {
     #[error("failure linking module {1} from {0}")]
     LinkArchiveModuleError(PathBuf, InputName),
 
+    /// BTF debug metadata could not be rewritten.
+    #[error("invalid debug information: {0}")]
+    DebugInfoError(String),
+
     /// Optimizing the BPF code failed.
     #[error("LLVMRunPasses failed: {0}")]
     OptimizeError(String),
@@ -754,8 +758,14 @@ where
     // programs and maps and remove dead code.
 
     if *btf {
-        // if we want to emit BTF, we need to sanitize the debug information
-        llvm::DISanitizer::new(context, module).run(&export_symbols);
+        // Verify metadata kinds before the sanitizer uses typed LLVM accessors.
+        // LLVM 21 and 22 verify metadata recursively, so deeply nested
+        // metadata can exhaust the stack before the sanitizer runs.
+        // LLVM switched to a worklist in https://github.com/llvm/llvm-project/commit/787048a6c.
+        llvm::verify_module(module).map_err(LinkerError::DebugInfoError)?;
+        llvm::DISanitizer::new(context, module)
+            .run(&export_symbols)
+            .map_err(LinkerError::DebugInfoError)?;
     } else {
         // if we don't need BTF emission, we can strip DI
         let ok = module.strip_debug_info();
