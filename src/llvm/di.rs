@@ -8,7 +8,7 @@ use std::{
 
 use gimli::{DW_TAG_structure_type, DW_TAG_union_type};
 use llvm_sys::{core::*, debuginfo::*, prelude::*};
-use tracing::{Level, span, trace};
+use tracing::{Level, span, span::EnteredSpan, trace};
 
 use super::types::ir::{Function, MDNode, Metadata, Value};
 use crate::llvm::{DIBuilder, LLVMContext, LLVMModule, iter::*};
@@ -99,13 +99,13 @@ impl<'ctx> DISanitizer<'ctx> {
         }
     }
 
-    // navigate the tree of LLVMValueRefs (DFS-pre-order)
-    fn visit_item(&mut self, mut item: Item) {
+    fn visit_item(&mut self, mut item: Item, stack: &mut Vec<Work>) {
         let value_ref = item.value_ref();
         let value_id = item.value_id();
 
         let item_span = span!(Level::TRACE, "item", value_id);
-        let _enter = item_span.enter();
+        // Keep the span entered until all of this item's children finish.
+        stack.push(Work::Exit(item_span.entered()));
         trace!(?item, value = ?value_ref, "visiting item");
 
         let value = match (value_ref, &item) {
@@ -138,9 +138,11 @@ impl<'ctx> DISanitizer<'ctx> {
             self.visit_mdnode(mdnode)
         }
 
+        let children_start = stack.len();
+        let mut visit_child = |child| stack.push(Work::Visit(child));
         if let Some(operands) = value.operands() {
             for (index, operand) in operands.enumerate() {
-                self.visit_item(Item::Operand(Operand {
+                visit_child(Item::Operand(Operand {
                     parent: value_ref,
                     value: operand,
                     index: index.try_into().unwrap(),
@@ -152,7 +154,7 @@ impl<'ctx> DISanitizer<'ctx> {
             for (index, (metadata, kind)) in entries.iter().enumerate() {
                 let metadata_value =
                     unsafe { LLVMMetadataAsValue(self.context.as_mut_ptr(), metadata) };
-                self.visit_item(Item::MetadataEntry(metadata_value, kind, index));
+                visit_child(Item::MetadataEntry(metadata_value, kind, index));
             }
         }
 
@@ -160,15 +162,18 @@ impl<'ctx> DISanitizer<'ctx> {
         // those too.
         if let Value::Function(fun) = value {
             for param in fun.params() {
-                self.visit_item(Item::FunctionParam(param));
+                visit_child(Item::FunctionParam(param));
             }
 
             for basic_block in fun.basic_blocks() {
                 for instruction in basic_block.instructions_iter() {
-                    self.visit_item(Item::Instruction(instruction));
+                    visit_child(Item::Instruction(instruction));
                 }
             }
         }
+        // The stack pops from the end, so reverse the new children to
+        // preserve their visitation order.
+        stack[children_start..].reverse();
     }
 
     pub(crate) fn run(mut self, exported_symbols: &HashSet<Cow<'_, [u8]>>) {
@@ -176,15 +181,20 @@ impl<'ctx> DISanitizer<'ctx> {
 
         self.replace_operands = self.fix_subprogram_linkage(exported_symbols);
 
-        for value in module.globals() {
-            self.visit_item(Item::GlobalVariable(value));
-        }
-        for value in module.global_aliases() {
-            self.visit_item(Item::GlobalAlias(value));
-        }
-
-        for function in module.functions() {
-            self.visit_item(Item::Function(function));
+        let roots = module
+            .globals()
+            .map(Item::GlobalVariable)
+            .chain(module.global_aliases().map(Item::GlobalAlias))
+            .chain(module.functions().map(Item::Function));
+        let mut stack = Vec::new();
+        for root in roots {
+            stack.push(Work::Visit(root));
+            while let Some(work) = stack.pop() {
+                match work {
+                    Work::Visit(item) => self.visit_item(item, &mut stack),
+                    Work::Exit(span) => drop(span),
+                }
+            }
         }
     }
 
@@ -281,6 +291,11 @@ impl<'ctx> DISanitizer<'ctx> {
 
         replace
     }
+}
+
+enum Work {
+    Visit(Item),
+    Exit(EnteredSpan),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
