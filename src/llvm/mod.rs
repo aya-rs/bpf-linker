@@ -14,6 +14,7 @@ pub(crate) use di::DISanitizer;
 use iter::{IterModuleFunctions as _, IterModuleGlobalAliases as _, IterModuleGlobals as _};
 use llvm_sys::{
     LLVMAttributeFunctionIndex, LLVMLinkage, LLVMVisibility,
+    analysis::{LLVMVerifierFailureAction, LLVMVerifyModule},
     bit_reader::LLVMParseBitcodeInContext2,
     core::{
         LLVMCreateMemoryBufferWithMemoryRange, LLVMDisposeMemoryBuffer, LLVMDisposeMessage,
@@ -71,6 +72,20 @@ pub(crate) fn init(args: &[Cow<'_, CStr>], overview: &CStr) {
             overview.as_ptr(),
         )
     };
+}
+
+pub(crate) fn verify_module(module: &LLVMModule<'_>) -> Result<(), String> {
+    let (failed, message) = Message::with(|message| unsafe {
+        LLVMVerifyModule(
+            module.as_mut_ptr(),
+            LLVMVerifierFailureAction::LLVMReturnStatusAction,
+            message,
+        )
+    });
+    if failed != 0 {
+        return Err(message.as_string_lossy().into_owned());
+    }
+    Ok(())
 }
 
 pub(crate) fn with_embedded_bitcode<T>(
