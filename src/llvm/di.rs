@@ -1,6 +1,9 @@
 use std::{
     borrow::Cow,
-    collections::{HashMap, HashSet, hash_map::DefaultHasher},
+    collections::{
+        HashMap, HashSet,
+        hash_map::{DefaultHasher, Entry},
+    },
     hash::Hasher as _,
     io::Write as _,
     ptr,
@@ -177,10 +180,10 @@ impl<'ctx> DISanitizer<'ctx> {
         }
     }
 
-    pub(crate) fn run(mut self, exported_symbols: &HashSet<Cow<'_, [u8]>>) {
+    pub(crate) fn run(mut self, exported_symbols: &HashSet<Cow<'_, [u8]>>) -> Result<(), String> {
         let module = self.module;
 
-        self.replace_operands = self.fix_subprogram_linkage(exported_symbols);
+        self.replace_operands = self.fix_subprogram_linkage(exported_symbols)?;
 
         let roots = module
             .globals()
@@ -197,6 +200,7 @@ impl<'ctx> DISanitizer<'ctx> {
                 }
             }
         }
+        Ok(())
     }
 
     // Make it so that only exported definitions (programs marked as #[unsafe(no_mangle)]) get BTF
@@ -215,7 +219,7 @@ impl<'ctx> DISanitizer<'ctx> {
     fn fix_subprogram_linkage(
         &mut self,
         export_symbols: &HashSet<Cow<'_, [u8]>>,
-    ) -> HashMap<u64, LLVMMetadataRef> {
+    ) -> Result<HashMap<u64, LLVMMetadataRef>, String> {
         let mut replace = HashMap::new();
 
         for mut function in self
@@ -236,13 +240,34 @@ impl<'ctx> DISanitizer<'ctx> {
                 continue;
             };
 
-            let ty = subprogram.ty();
+            let key = subprogram.value_ref as u64;
+            let Entry::Vacant(replacement) = replace.entry(key) else {
+                return Err("function debug information shares a subprogram".into());
+            };
+            let Some(scope) = subprogram.scope() else {
+                return Err("function debug information has no scope".into());
+            };
+            let Some(ty) = subprogram.ty() else {
+                return Err("function debug information has no type".into());
+            };
 
             // Create a new subprogram that has DISPFlagLocalToUnit set, so the BTF backend emits it
-            // with linkage=static
+            // with linkage=static.
+            //
+            // Pass zero DI flags because the C API has no accessor for
+            // DISubprogram::getFlags [1]. LLVMDITypeGetFlags calls
+            // unwrapDI<DIType> and then DIType::getFlags [2]. unwrapDI
+            // casts without checking the metadata kind [3]. A DISubprogram
+            // derives from DILocalScope, so passing it to that accessor
+            // would read it as the wrong type [4].
+            //
+            // [1]: https://github.com/llvm/llvm-project/blob/787048a6c/llvm/include/llvm-c/DebugInfo.h#L1467-L1487
+            // [2]: https://github.com/llvm/llvm-project/blob/787048a6c/llvm/lib/IR/DebugInfo.cpp#L1724-L1726
+            // [3]: https://github.com/llvm/llvm-project/blob/787048a6c/llvm/lib/IR/DebugInfo.cpp#L1078-L1080
+            // [4]: https://github.com/llvm/llvm-project/blob/787048a6c/llvm/include/llvm/IR/DebugInfoMetadata.h#L2273
             let mut new_program = self.builder.create_function(
                 self.context,
-                subprogram.scope().unwrap(),
+                scope,
                 subprogram.name(),
                 subprogram.linkage_name(),
                 subprogram.file(),
@@ -251,7 +276,7 @@ impl<'ctx> DISanitizer<'ctx> {
                 true,
                 true,
                 subprogram.line(),
-                subprogram.type_flags(),
+                LLVMDIFlagZero,
                 true,
             );
             // Technically this must be called as part of the builder API, but effectively does
@@ -282,15 +307,10 @@ impl<'ctx> DISanitizer<'ctx> {
                 unsafe { LLVMMDNodeInContext2(self.context.as_mut_ptr(), ptr::null_mut(), 0) };
             subprogram.set_retained_nodes(empty_node);
 
-            assert_eq!(
-                replace.insert(subprogram.value_ref as u64, unsafe {
-                    LLVMValueAsMetadata(new_program.value_ref)
-                }),
-                None
-            );
+            let _ = replacement.insert(unsafe { LLVMValueAsMetadata(new_program.value_ref) });
         }
 
-        replace
+        Ok(replace)
     }
 }
 
