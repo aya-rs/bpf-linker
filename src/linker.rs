@@ -605,11 +605,11 @@ fn link_data<'ctx>(
     };
     match data {
         PreparedLinkerInput::Bitcode(data) => link_data(data),
-        PreparedLinkerInput::Elf(data) => llvm::with_embedded_bitcode(context, data, link_data)
-            .map_err(LinkerError::EmbeddedBitcodeError)
-            .and_then(|opt| {
-                opt.unwrap_or_else(|| Err(LinkerError::MissingBitcodeSection(path.to_owned())))
-            }),
+        PreparedLinkerInput::Elf(data) => {
+            let data = llvm::embedded_bitcode(data).map_err(LinkerError::EmbeddedBitcodeError)?;
+            let data = data.ok_or_else(|| LinkerError::MissingBitcodeSection(path.to_owned()))?;
+            link_data(data)
+        }
         // we need to handle this here since archive files could contain
         // mach-o files, eg somecrate.rlib containing lib.rmeta which is
         // mach-o on macos

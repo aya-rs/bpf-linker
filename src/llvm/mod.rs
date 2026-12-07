@@ -26,11 +26,6 @@ use llvm_sys::{
     },
     ir_reader,
     linker::LLVMLinkModules2,
-    object::{
-        LLVMCreateBinary, LLVMDisposeBinary, LLVMDisposeSectionIterator, LLVMGetSectionContents,
-        LLVMGetSectionName, LLVMGetSectionSize, LLVMMoveToNextSection,
-        LLVMObjectFileCopySectionIterator, LLVMObjectFileIsSectionIteratorAtEnd,
-    },
     prelude::{LLVMModuleRef, LLVMValueRef},
     support::LLVMParseCommandLineOptions,
     target::{
@@ -42,6 +37,7 @@ use llvm_sys::{
         LLVMCreatePassBuilderOptions, LLVMDisposePassBuilderOptions, LLVMRunPasses,
     },
 };
+use object::{Object as _, ObjectSection as _};
 use tracing::{debug, error};
 pub(crate) use types::{
     context::{InstalledDiagnosticHandler, LLVMContext},
@@ -73,48 +69,16 @@ pub(crate) fn init(args: &[Cow<'_, CStr>], overview: &CStr) {
     };
 }
 
-pub(crate) fn with_embedded_bitcode<T>(
-    context: &LLVMContext,
-    data: &[u8],
-    f: impl FnOnce(&[u8]) -> T,
-) -> Result<Option<T>, String> {
-    let buffer_name = c"mem_buffer";
-    let buffer = unsafe {
-        LLVMCreateMemoryBufferWithMemoryRange(
-            data.as_ptr().cast(),
-            data.len(),
-            buffer_name.as_ptr(),
-            0,
-        )
+pub(crate) fn embedded_bitcode(data: &[u8]) -> Result<Option<&[u8]>, String> {
+    let object = object::File::parse(data).map_err(|error| error.to_string())?;
+    let Some(section) = object.section_by_name(".llvmbc") else {
+        return Ok(None);
     };
-    let buffer = MemoryBuffer::new(buffer);
-
-    let (bin, message) = Message::with(|message| unsafe {
-        LLVMCreateBinary(buffer.as_mut_ptr(), context.as_mut_ptr(), message)
-    });
-    if bin.is_null() {
-        return Err(message.as_string_lossy().to_string());
+    if section.file_range().is_none() {
+        return Err(".llvmbc has no file-backed data".into());
     }
-    scopeguard::defer!(unsafe { LLVMDisposeBinary(bin) });
-
-    let iter = unsafe { LLVMObjectFileCopySectionIterator(bin) };
-    scopeguard::defer!(unsafe { LLVMDisposeSectionIterator(iter) });
-
-    while unsafe { LLVMObjectFileIsSectionIteratorAtEnd(bin, iter) } == 0 {
-        let name = unsafe { LLVMGetSectionName(iter) };
-        if !name.is_null() {
-            let name = unsafe { CStr::from_ptr(name) };
-            if name == c".llvmbc" {
-                let buf = unsafe { LLVMGetSectionContents(iter) };
-                let size = unsafe { LLVMGetSectionSize(iter) }.try_into().unwrap();
-                let data = unsafe { slice::from_raw_parts(buf.cast(), size) };
-                return Ok(Some(f(data)));
-            }
-        }
-        unsafe { LLVMMoveToNextSection(iter) };
-    }
-
-    Ok(None)
+    let data = section.data().map_err(|error| error.to_string())?;
+    Ok(Some(data))
 }
 
 #[must_use]

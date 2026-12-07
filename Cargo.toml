@@ -42,6 +42,7 @@ llvm-sys-23 = { package = "llvm-sys", features = [
   "no-llvm-linking",
 ], version = "231.0.0-rc2", optional = true }
 log = { version = "0.4.27" }
+object = { version = "0.41.0", default-features = false, features = ["read_core", "elf"] }
 thiserror = { version = "2.0.12" }
 tracing = { version = "0.1.44" }
 scopeguard = { version = "1.2.0", default-features = false }
