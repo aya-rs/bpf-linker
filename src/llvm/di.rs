@@ -99,8 +99,9 @@ impl<'ctx> DISanitizer<'ctx> {
         }
     }
 
-    // navigate the tree of LLVMValueRefs (DFS-pre-order)
-    fn visit_item(&mut self, mut item: Item) {
+    // Add children in visitation order. The caller reverses this part of
+    // the stack to preserve pre-order traversal.
+    fn visit_item(&mut self, mut item: Item, stack: &mut Vec<Item>) {
         let value_ref = item.value_ref();
         let value_id = item.value_id();
 
@@ -140,7 +141,7 @@ impl<'ctx> DISanitizer<'ctx> {
 
         if let Some(operands) = value.operands() {
             for (index, operand) in operands.enumerate() {
-                self.visit_item(Item::Operand(Operand {
+                stack.push(Item::Operand(Operand {
                     parent: value_ref,
                     value: operand,
                     index: index.try_into().unwrap(),
@@ -152,7 +153,7 @@ impl<'ctx> DISanitizer<'ctx> {
             for (index, (metadata, kind)) in entries.iter().enumerate() {
                 let metadata_value =
                     unsafe { LLVMMetadataAsValue(self.context.as_mut_ptr(), metadata) };
-                self.visit_item(Item::MetadataEntry(metadata_value, kind, index));
+                stack.push(Item::MetadataEntry(metadata_value, kind, index));
             }
         }
 
@@ -160,12 +161,12 @@ impl<'ctx> DISanitizer<'ctx> {
         // those too.
         if let Value::Function(fun) = value {
             for param in fun.params() {
-                self.visit_item(Item::FunctionParam(param));
+                stack.push(Item::FunctionParam(param));
             }
 
             for basic_block in fun.basic_blocks() {
                 for instruction in basic_block.instructions_iter() {
-                    self.visit_item(Item::Instruction(instruction));
+                    stack.push(Item::Instruction(instruction));
                 }
             }
         }
@@ -176,15 +177,19 @@ impl<'ctx> DISanitizer<'ctx> {
 
         self.replace_operands = self.fix_subprogram_linkage(exported_symbols);
 
-        for value in module.globals() {
-            self.visit_item(Item::GlobalVariable(value));
-        }
-        for value in module.global_aliases() {
-            self.visit_item(Item::GlobalAlias(value));
-        }
-
-        for function in module.functions() {
-            self.visit_item(Item::Function(function));
+        let roots = module
+            .globals()
+            .map(Item::GlobalVariable)
+            .chain(module.global_aliases().map(Item::GlobalAlias))
+            .chain(module.functions().map(Item::Function));
+        let mut stack = Vec::new();
+        for root in roots {
+            stack.push(root);
+            while let Some(item) = stack.pop() {
+                let remaining = stack.len();
+                self.visit_item(item, &mut stack);
+                stack[remaining..].reverse();
+            }
         }
     }
 
