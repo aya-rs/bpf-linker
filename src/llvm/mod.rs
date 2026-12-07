@@ -98,18 +98,37 @@ pub(crate) fn with_embedded_bitcode<T>(
     scopeguard::defer!(unsafe { LLVMDisposeBinary(bin) });
 
     let iter = unsafe { LLVMObjectFileCopySectionIterator(bin) };
+    if iter.is_null() {
+        return Ok(None);
+    }
     scopeguard::defer!(unsafe { LLVMDisposeSectionIterator(iter) });
 
+    let input_start = data.as_ptr().addr();
     while unsafe { LLVMObjectFileIsSectionIteratorAtEnd(bin, iter) } == 0 {
         let name = unsafe { LLVMGetSectionName(iter) };
-        if !name.is_null() {
-            let name = unsafe { CStr::from_ptr(name) };
-            if name == c".llvmbc" {
-                let buf = unsafe { LLVMGetSectionContents(iter) };
-                let size = unsafe { LLVMGetSectionSize(iter) }.try_into().unwrap();
-                let data = unsafe { slice::from_raw_parts(buf.cast(), size) };
-                return Ok(Some(f(data)));
-            }
+        let name = name
+            .addr()
+            .checked_sub(input_start)
+            .and_then(|offset| data.get(offset..));
+        if name.is_some_and(|name| name.starts_with(b".llvmbc\0")) {
+            let contents = unsafe { LLVMGetSectionContents(iter) };
+            let size = unsafe { LLVMGetSectionSize(iter) };
+            let size = match usize::try_from(size) {
+                Ok(size) => size,
+                Err(error) => {
+                    return Err(format!("embedded bitcode section size {size}: {error}"));
+                }
+            };
+            // LLVM points a NOBITS section's empty contents at the start of
+            // the ELF file, but reports its logical size separately.
+            let contents = contents
+                .addr()
+                .checked_sub(input_start)
+                .filter(|offset| *offset != 0)
+                .and_then(|offset| data.get(offset..))
+                .and_then(|contents| contents.get(..size))
+                .ok_or_else(|| "embedded bitcode section has no valid file extent".to_owned())?;
+            return Ok(Some(f(contents)));
         }
         unsafe { LLVMMoveToNextSection(iter) };
     }
