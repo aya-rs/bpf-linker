@@ -78,7 +78,7 @@ fn test_link_ir_files() {
             ),
             // Non-Bazel CI still includes Rust 1.90 jobs. `PathBuf` implements
             // `PartialEq<str>` starting in Rust 1.91.
-            Err(bpf_linker::LinkerError::InvalidInputType(path)) if AsRef::<OsStr>::as_ref(&path) == "in_memory::corrupted.ll"
+            Err(bpf_linker::LinkerError::InvalidInputType(bpf_linker::InputName::File(path))) if AsRef::<OsStr>::as_ref(&path) == "in_memory::corrupted.ll"
         );
     }
 }

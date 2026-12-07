@@ -1,10 +1,8 @@
-#[cfg(unix)]
-use std::os::unix::ffi::OsStrExt as _;
 use std::{
     borrow::Cow,
     collections::HashSet,
-    ffi::{CStr, CString, OsStr},
-    fs,
+    ffi::{CStr, CString},
+    fmt, fs,
     io::{self, Read as _},
     ops::Deref,
     path::{Path, PathBuf},
@@ -18,14 +16,45 @@ use tracing::{debug, error, info, warn};
 
 use crate::llvm::{self, LLVMContext, LLVMModule, LLVMTargetMachine, MemoryBuffer};
 
-#[cfg(unix)]
-fn os_str_from_bytes(bytes: &[u8]) -> Result<&OsStr, str::Utf8Error> {
-    Ok(OsStr::from_bytes(bytes))
+fn display_bytes(bytes: &[u8]) -> impl fmt::Display + '_ {
+    fmt::from_fn(move |f| {
+        for chunk in bytes.utf8_chunks() {
+            f.write_str(chunk.valid())?;
+            if !chunk.invalid().is_empty() {
+                f.write_str("\u{FFFD}")?;
+            }
+        }
+        Ok(())
+    })
 }
 
-#[cfg(not(unix))]
-fn os_str_from_bytes(bytes: &[u8]) -> Result<&OsStr, str::Utf8Error> {
-    str::from_utf8(bytes).map(OsStr::new)
+/// Name of a linker input.
+#[derive(Clone, Copy, Debug)]
+pub enum InputName<P = PathBuf, B = Vec<u8>> {
+    /// Path of a standalone file or archive.
+    File(P),
+    /// Name stored in an archive header.
+    ArchiveMember(B),
+}
+
+impl<P: AsRef<Path>, B: AsRef<[u8]>> fmt::Display for InputName<P, B> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::File(path) => path.as_ref().display().fmt(f),
+            // TODO(https://github.com/rust-lang/rust/issues/134915): Display
+            // archive member names as ByteStr once it is stable.
+            Self::ArchiveMember(bytes) => display_bytes(bytes.as_ref()).fmt(f),
+        }
+    }
+}
+
+impl InputName<&Path, &[u8]> {
+    fn into_owned(self) -> InputName {
+        match self {
+            Self::File(path) => InputName::File(path.to_path_buf()),
+            Self::ArchiveMember(bytes) => InputName::ArchiveMember(bytes.to_vec()),
+        }
+    }
 }
 
 /// Linker error
@@ -41,23 +70,23 @@ pub enum LinkerError {
 
     /// An IO Error occurred while linking a module.
     #[error("`{0}`: {1}")]
-    IoError(PathBuf, io::Error),
+    IoError(InputName, io::Error),
 
     /// The file is not bitcode, an object file containing bitcode or an archive file.
     #[error("invalid input file `{0}`")]
-    InvalidInputType(PathBuf),
+    InvalidInputType(InputName),
 
     /// Linking a module failed.
     #[error("failure linking module {0}")]
-    LinkModuleError(PathBuf),
+    LinkModuleError(InputName),
 
     /// Parsing an IR module failed.
     #[error("failure parsing IR module `{0}`: {1}")]
-    IRParseError(PathBuf, String),
+    IRParseError(InputName, String),
 
     /// Linking a module included in an archive failed.
     #[error("failure linking module {1} from {0}")]
-    LinkArchiveModuleError(PathBuf, PathBuf),
+    LinkArchiveModuleError(PathBuf, InputName),
 
     /// Optimizing the BPF code failed.
     #[error("LLVMRunPasses failed: {0}")]
@@ -81,7 +110,7 @@ pub enum LinkerError {
 
     /// The input object file does not have embedded bitcode.
     #[error("no bitcode section found in {0}")]
-    MissingBitcodeSection(PathBuf),
+    MissingBitcodeSection(InputName),
 
     /// LLVM cannot create a module for linking.
     #[error("failed to create module")]
@@ -433,7 +462,8 @@ impl Linker {
         let target_machine = create_target_machine(options, &module)?;
 
         if let Some(path) = dump_module {
-            fs::create_dir_all(path).map_err(|err| LinkerError::IoError(path.to_owned(), err))?;
+            fs::create_dir_all(path)
+                .map_err(|err| LinkerError::IoError(InputName::File(path.to_owned()), err))?;
         }
         if let Some(path) = dump_module {
             // dump IR before optimization
@@ -482,7 +512,8 @@ where
     for input in inputs {
         let (path, input) = match input {
             LinkerInput::File { path } => {
-                let data = fs::read(path).map_err(|e| LinkerError::IoError(path.to_owned(), e))?;
+                let data = fs::read(path)
+                    .map_err(|e| LinkerError::IoError(InputName::File(path.to_owned()), e))?;
                 (path.to_owned(), Cow::Owned(data))
             }
             LinkerInput::Buffer { name, bytes } => (
@@ -494,7 +525,7 @@ where
         // determine whether the input is bitcode, ELF with embedded bitcode, an archive file
         // or an invalid file
         let in_type = InputKind::detect(input.as_ref())
-            .ok_or_else(|| LinkerError::InvalidInputType(path.clone()))?;
+            .ok_or_else(|| LinkerError::InvalidInputType(InputName::File(path.clone())))?;
 
         match in_type {
             InputKind::Archive => {
@@ -503,21 +534,18 @@ where
                 // Extract the archive and call link_reader() for each item.
                 let mut archive = Archive::new(input.as_ref());
                 while let Some(item) = archive.next_entry() {
-                    let mut item = item.map_err(|e| LinkerError::IoError(path.clone(), e))?;
-                    let name = PathBuf::from(
-                        os_str_from_bytes(item.header().identifier())
-                            .expect("archive member name is not valid UTF-8"),
-                    );
-                    info!("linking archive item {}", name.display());
-
+                    let mut item =
+                        item.map_err(|e| LinkerError::IoError(InputName::File(path.clone()), e))?;
                     buf.clear();
-                    let _: usize = item
-                        .read_to_end(&mut buf)
-                        .map_err(|e| LinkerError::IoError(name.to_owned(), e))?;
+                    let result = item.read_to_end(&mut buf);
+                    let name = InputName::ArchiveMember(item.header().identifier());
+                    info!("linking archive item {name}");
+                    let _: usize =
+                        result.map_err(|e| LinkerError::IoError(name.into_owned(), e))?;
                     let in_type = match LinkerInputKind::detect(&buf) {
                         Some(in_type) => in_type,
                         None => {
-                            info!("ignoring archive item {}: invalid type", name.display());
+                            info!("ignoring archive item {name}: invalid type");
                             continue;
                         }
                     };
@@ -529,29 +557,26 @@ where
                         LinkerInputKind::Ir => {
                             buf.push(b'\0');
                             PreparedLinkerInput::Ir(CStr::from_bytes_with_nul(&buf).map_err(
-                                |err| LinkerError::IRParseError(name.to_owned(), err.to_string()),
+                                |err| LinkerError::IRParseError(name.into_owned(), err.to_string()),
                             )?)
                         }
                     };
 
-                    match link_data(context, &mut module, &name, prepared_input) {
+                    match link_data(context, &mut module, name, prepared_input) {
                         Ok(()) => continue,
                         Err(LinkerError::InvalidInputType(name)) => {
-                            info!("ignoring archive item {}: invalid type", name.display());
+                            info!("ignoring archive item {name}: invalid type");
                             continue;
                         }
                         Err(LinkerError::MissingBitcodeSection(name)) => {
-                            warn!(
-                                "ignoring archive item {}: no embedded bitcode",
-                                name.display()
-                            );
+                            warn!("ignoring archive item {name}: no embedded bitcode");
                             continue;
                         }
                         // TODO: this discards the underlying error.
                         Err(_) => {
                             return Err(LinkerError::LinkArchiveModuleError(
                                 path.to_owned(),
-                                name.to_owned(),
+                                name.into_owned(),
                             ));
                         }
                     };
@@ -566,20 +591,23 @@ where
                     LinkerInputKind::Ir => {
                         let input: Vec<_> = input.into_owned();
                         terminated_input = CString::new(input).map_err(|err| {
-                            LinkerError::IRParseError(path.to_owned(), err.to_string())
+                            LinkerError::IRParseError(
+                                InputName::File(path.to_owned()),
+                                err.to_string(),
+                            )
                         })?;
                         PreparedLinkerInput::Ir(&terminated_input)
                     }
                 };
                 info!("linking file {} type {kind}", path.display());
-                match link_data(context, &mut module, &path, prepared_input) {
+                match link_data(context, &mut module, InputName::File(&path), prepared_input) {
                     Ok(()) => {}
                     Err(LinkerError::InvalidInputType(path)) => {
-                        info!("ignoring file {}: invalid type", path.display());
+                        info!("ignoring file {path}: invalid type");
                         continue;
                     }
                     Err(LinkerError::MissingBitcodeSection(path)) => {
-                        warn!("ignoring file {}: no embedded bitcode", path.display());
+                        warn!("ignoring file {path}: no embedded bitcode");
                     }
                     Err(err) => return Err(err),
                 }
@@ -593,12 +621,12 @@ where
 fn link_data<'ctx>(
     context: &'ctx LLVMContext,
     module: &mut LLVMModule<'ctx>,
-    path: &Path,
+    name: InputName<&Path, &[u8]>,
     data: PreparedLinkerInput<'_>,
 ) -> Result<(), LinkerError> {
     let mut link_data = |data: &[u8]| {
         if !llvm::link_bitcode_buffer(context, module, data) {
-            Err(LinkerError::LinkModuleError(path.to_owned()))
+            Err(LinkerError::LinkModuleError(name.into_owned()))
         } else {
             Ok(())
         }
@@ -608,20 +636,20 @@ fn link_data<'ctx>(
         PreparedLinkerInput::Elf(data) => llvm::with_embedded_bitcode(context, data, link_data)
             .map_err(LinkerError::EmbeddedBitcodeError)
             .and_then(|opt| {
-                opt.unwrap_or_else(|| Err(LinkerError::MissingBitcodeSection(path.to_owned())))
+                opt.unwrap_or_else(|| Err(LinkerError::MissingBitcodeSection(name.into_owned())))
             }),
         // we need to handle this here since archive files could contain
         // mach-o files, eg somecrate.rlib containing lib.rmeta which is
         // mach-o on macos
-        PreparedLinkerInput::MachO(_data) => Err(LinkerError::InvalidInputType(path.to_owned())),
+        PreparedLinkerInput::MachO(_data) => Err(LinkerError::InvalidInputType(name.into_owned())),
         PreparedLinkerInput::Ir(data) => {
             let linked = llvm::link_ir_buffer(context, module, data)
-                .map_err(|e| LinkerError::IRParseError(path.to_owned(), e))?;
+                .map_err(|e| LinkerError::IRParseError(name.into_owned(), e))?;
 
             if linked {
                 Ok(())
             } else {
-                Err(LinkerError::LinkModuleError(path.to_owned()))
+                Err(LinkerError::LinkModuleError(name.into_owned()))
             }
         }
     }
@@ -661,11 +689,11 @@ fn create_target_machine(
                 (c_triple, llvm::target_from_module(module))
             } else {
                 // case 3.
+                // TODO(https://github.com/rust-lang/rust/issues/139984): Use
+                // CStr::display once it is stable.
                 info!(
                     "detected non-bpf input target {} and no explicit output --target specified, selecting `bpf'",
-                    os_str_from_bytes(c_triple.to_bytes())
-                        .expect("LLVM target triple is not valid UTF-8")
-                        .display()
+                    display_bytes(c_triple.to_bytes())
                 );
                 let c_triple = c"bpf";
                 (c_triple, llvm::target_from_triple(c_triple))
