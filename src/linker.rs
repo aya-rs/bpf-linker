@@ -808,16 +808,10 @@ fn llvm_init(
     args.push(c"--cold-callsite-rel-freq=0".into());
     if options.unroll_loops {
         // setting cmdline arguments is the only way to customize the unroll pass with the
-        // C API.
+        // C API. Leave LLVM’s size and trip-count limits in effect.
         args.extend([
             c"--unroll-runtime".into(),
             c"--unroll-runtime-multi-exit".into(),
-            CString::new(format!("--unroll-max-upperbound={}", u32::MAX))
-                .unwrap()
-                .into(),
-            CString::new(format!("--unroll-threshold={}", u32::MAX))
-                .unwrap()
-                .into(),
         ]);
     }
     if !options.disable_expand_memcpy_in_order {
