@@ -807,17 +807,14 @@ fn llvm_init(
     // is ignored and the BPF target fails codegen.
     args.push(c"--cold-callsite-rel-freq=0".into());
     if options.unroll_loops {
-        // setting cmdline arguments is the only way to customize the unroll pass with the
-        // C API.
+        // The C API configures the unroll pass through command-line options.
+        // Allow larger unrolls for kernels without loop support while keeping
+        // finite thresholds for estimated code size and trip-count bounds.
         args.extend([
             c"--unroll-runtime".into(),
             c"--unroll-runtime-multi-exit".into(),
-            CString::new(format!("--unroll-max-upperbound={}", u32::MAX))
-                .unwrap()
-                .into(),
-            CString::new(format!("--unroll-threshold={}", u32::MAX))
-                .unwrap()
-                .into(),
+            c"--unroll-max-upperbound=1024".into(),
+            c"--unroll-threshold=10000".into(),
         ]);
     }
     if !options.disable_expand_memcpy_in_order {

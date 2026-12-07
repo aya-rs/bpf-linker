@@ -144,6 +144,16 @@ bpf_assembly_test(
     rustc_flags = ["-Clink-arg=--ignore-inline-never"],
 )
 
+bpf_assembly_test(
+    name = "assembly-unroll-loop",
+    src = "assembly/unroll-loop.rs",
+    crate_type = "cdylib",
+    rustc_flags = [
+        "-Clink-arg=--unroll-loops",
+        "-Clink-arg=-O3",
+    ],
+)
+
 bpf_btf_test(
     name = "btf-basic",
     src = "btf/assembly/basic.rs",
