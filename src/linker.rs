@@ -1,15 +1,15 @@
-#[cfg(unix)]
-use std::os::unix::ffi::OsStrExt as _;
 use std::{
     borrow::Cow,
     collections::HashSet,
-    ffi::{CStr, CString, OsStr},
+    ffi::{CStr, CString},
     fs,
     io::{self, Read as _},
     ops::Deref,
     path::{Path, PathBuf},
     str::{self, FromStr},
 };
+#[cfg(unix)]
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt as _};
 
 use ar::Archive;
 use llvm_sys::{error_handling::LLVMInstallFatalErrorHandler, target_machine::LLVMCodeGenFileType};
@@ -18,14 +18,20 @@ use tracing::{debug, error, info, warn};
 
 use crate::llvm::{self, LLVMContext, LLVMModule, LLVMTargetMachine, MemoryBuffer};
 
-#[cfg(unix)]
-fn os_str_from_bytes(bytes: &[u8]) -> Result<&OsStr, str::Utf8Error> {
-    Ok(OsStr::from_bytes(bytes))
-}
-
-#[cfg(not(unix))]
-fn os_str_from_bytes(bytes: &[u8]) -> Result<&OsStr, str::Utf8Error> {
-    str::from_utf8(bytes).map(OsStr::new)
+// TODO(https://github.com/rust-lang/rust/issues/134915): Use ByteStr for
+// archive member identifiers once it is stable.
+fn archive_member_path(bytes: &[u8]) -> Cow<'_, Path> {
+    #[cfg(unix)]
+    {
+        Cow::Borrowed(Path::new(OsStr::from_bytes(bytes)))
+    }
+    #[cfg(not(unix))]
+    {
+        match String::from_utf8_lossy(bytes) {
+            Cow::Borrowed(name) => Cow::Borrowed(Path::new(name)),
+            Cow::Owned(name) => Cow::Owned(PathBuf::from(name)),
+        }
+    }
 }
 
 /// Linker error
@@ -504,16 +510,11 @@ where
                 let mut archive = Archive::new(input.as_ref());
                 while let Some(item) = archive.next_entry() {
                     let mut item = item.map_err(|e| LinkerError::IoError(path.clone(), e))?;
-                    let name = PathBuf::from(
-                        os_str_from_bytes(item.header().identifier())
-                            .expect("archive member name is not valid UTF-8"),
-                    );
-                    info!("linking archive item {}", name.display());
-
                     buf.clear();
-                    let _: usize = item
-                        .read_to_end(&mut buf)
-                        .map_err(|e| LinkerError::IoError(name.to_owned(), e))?;
+                    let result = item.read_to_end(&mut buf);
+                    let name = archive_member_path(item.header().identifier());
+                    info!("linking archive item {}", name.display());
+                    let _: usize = result.map_err(|e| LinkerError::IoError(name.to_path_buf(), e))?;
                     let in_type = match LinkerInputKind::detect(&buf) {
                         Some(in_type) => in_type,
                         None => {
@@ -529,7 +530,7 @@ where
                         LinkerInputKind::Ir => {
                             buf.push(b'\0');
                             PreparedLinkerInput::Ir(CStr::from_bytes_with_nul(&buf).map_err(
-                                |err| LinkerError::IRParseError(name.to_owned(), err.to_string()),
+                                |err| LinkerError::IRParseError(name.to_path_buf(), err.to_string()),
                             )?)
                         }
                     };
@@ -551,7 +552,7 @@ where
                         Err(_) => {
                             return Err(LinkerError::LinkArchiveModuleError(
                                 path.to_owned(),
-                                name.to_owned(),
+                                name.into_owned(),
                             ));
                         }
                     };
@@ -662,10 +663,7 @@ fn create_target_machine(
             } else {
                 // case 3.
                 info!(
-                    "detected non-bpf input target {} and no explicit output --target specified, selecting `bpf'",
-                    os_str_from_bytes(c_triple.to_bytes())
-                        .expect("LLVM target triple is not valid UTF-8")
-                        .display()
+                    "detected non-bpf input target {c_triple:?} and no explicit output --target specified, selecting `bpf'"
                 );
                 let c_triple = c"bpf";
                 (c_triple, llvm::target_from_triple(c_triple))
