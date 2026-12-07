@@ -259,13 +259,9 @@ impl DISubprogram<'_> {
         (!operand.is_null()).then(|| mdstring(operand))
     }
 
-    pub(crate) fn ty(&self) -> LLVMMetadataRef {
-        unsafe {
-            LLVMValueAsMetadata(LLVMGetOperand(
-                self.value_ref,
-                DISubprogramOperand::Ty as u32,
-            ))
-        }
+    pub(crate) fn ty(&self) -> Option<LLVMMetadataRef> {
+        let operand = unsafe { LLVMGetOperand(self.value_ref, DISubprogramOperand::Ty as u32) };
+        (!operand.is_null()).then(|| unsafe { LLVMValueAsMetadata(operand) })
     }
 
     pub(crate) fn file(&self) -> LLVMMetadataRef {
@@ -274,10 +270,6 @@ impl DISubprogram<'_> {
 
     pub(crate) fn line(&self) -> u32 {
         unsafe { LLVMDISubprogramGetLine(LLVMValueAsMetadata(self.value_ref)) }
-    }
-
-    pub(crate) fn type_flags(&self) -> i32 {
-        unsafe { LLVMDITypeGetFlags(LLVMValueAsMetadata(self.value_ref)) }
     }
 
     /// Replaces the name of the subprogram with a new name.
