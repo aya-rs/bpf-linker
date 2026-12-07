@@ -1,15 +1,15 @@
-#[cfg(unix)]
-use std::os::unix::ffi::OsStrExt as _;
 use std::{
     borrow::Cow,
     collections::HashSet,
-    ffi::{CStr, CString, OsStr},
+    ffi::{CStr, CString},
     fs,
     io::{self, Read as _},
     ops::Deref,
     path::{Path, PathBuf},
     str::{self, FromStr},
 };
+#[cfg(unix)]
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt as _};
 
 use ar::Archive;
 use llvm_sys::{error_handling::LLVMInstallFatalErrorHandler, target_machine::LLVMCodeGenFileType};
@@ -18,14 +18,15 @@ use tracing::{debug, error, info, warn};
 
 use crate::llvm::{self, LLVMContext, LLVMModule, LLVMTargetMachine, MemoryBuffer};
 
-#[cfg(unix)]
-fn os_str_from_bytes(bytes: &[u8]) -> Result<&OsStr, str::Utf8Error> {
-    Ok(OsStr::from_bytes(bytes))
-}
-
-#[cfg(not(unix))]
-fn os_str_from_bytes(bytes: &[u8]) -> Result<&OsStr, str::Utf8Error> {
-    str::from_utf8(bytes).map(OsStr::new)
+fn archive_member_path(bytes: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    {
+        PathBuf::from(OsStr::from_bytes(bytes))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(String::from_utf8_lossy(bytes).as_ref())
+    }
 }
 
 /// Linker error
@@ -504,10 +505,7 @@ where
                 let mut archive = Archive::new(input.as_ref());
                 while let Some(item) = archive.next_entry() {
                     let mut item = item.map_err(|e| LinkerError::IoError(path.clone(), e))?;
-                    let name = PathBuf::from(
-                        os_str_from_bytes(item.header().identifier())
-                            .expect("archive member name is not valid UTF-8"),
-                    );
+                    let name = archive_member_path(item.header().identifier());
                     info!("linking archive item {}", name.display());
 
                     buf.clear();
@@ -663,9 +661,7 @@ fn create_target_machine(
                 // case 3.
                 info!(
                     "detected non-bpf input target {} and no explicit output --target specified, selecting `bpf'",
-                    os_str_from_bytes(c_triple.to_bytes())
-                        .expect("LLVM target triple is not valid UTF-8")
-                        .display()
+                    c_triple.to_string_lossy()
                 );
                 let c_triple = c"bpf";
                 (c_triple, llvm::target_from_triple(c_triple))
