@@ -15,11 +15,6 @@ impl MemoryBuffer {
         Self { memory_buffer }
     }
 
-    pub(crate) const fn as_mut_ptr(&self) -> LLVMMemoryBufferRef {
-        let Self { memory_buffer } = self;
-        *memory_buffer
-    }
-
     /// Gets a byte slice of this `MemoryBuffer`.
     pub(crate) fn as_slice(&self) -> &[u8] {
         unsafe {
