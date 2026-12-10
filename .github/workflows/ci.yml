@@ -28,7 +28,7 @@ permissions: {}
 jobs:
   prepare:
     name: resolve rustc LLVM
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
     outputs:
@@ -82,7 +82,7 @@ jobs:
 
   lint:
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
 
     steps:
       - uses: actions/checkout@v7
@@ -121,7 +121,7 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - ubuntu-latest
+          - ubuntu-26.04-arm
           - macos-latest
     defaults:
       run:
@@ -174,7 +174,7 @@ jobs:
             target: aarch64-apple-darwin
           - os: macos-15-intel
             target: x86_64-apple-darwin
-          # We don't use ubuntu-latest because we care about the apt packages available.
+          # We don't use ubuntu-26.04-arm because we care about the apt packages available.
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
           - os: ubuntu-24.04-arm
@@ -419,7 +419,7 @@ jobs:
   release:
     name: release
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
     outputs:
@@ -466,7 +466,7 @@ jobs:
   publish-release:
     if: github.event_name == 'release' && needs.release.outputs.artifact-id != ''
     needs: release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     permissions:
       contents: write
     steps:
@@ -491,7 +491,7 @@ jobs:
       - build
       - release
       - publish-release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     steps:
       - name: Verify all required jobs succeeded
         env:
