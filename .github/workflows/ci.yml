@@ -167,9 +167,6 @@ jobs:
         platform:
           - os: blacksmith-6vcpu-macos-latest
             target: aarch64-apple-darwin
-          # Blacksmith has no Intel macOS runners.
-          - os: macos-26-intel
-            target: x86_64-apple-darwin
           # We don't use ubuntu-26.04-arm because we care about the apt packages available.
           #
           # NB: These run aya's local integration tests, and Blacksmith's native
