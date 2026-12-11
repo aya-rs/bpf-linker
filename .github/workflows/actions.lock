@@ -11,14 +11,15 @@ workflows:
         - 'dtolnay/rust-toolchain@master'
         - 'oras-project/setup-oras@v2'
         - 'taiki-e/install-action@v2'
+        - 'useblacksmith/checkout@v1'
     '.github/workflows/llvm.yml':
-        - 'actions/checkout@v7'
         - 'actions/download-artifact@v8'
         - 'actions/upload-artifact@v7'
         - 'oras-project/setup-oras@v2'
+        - 'useblacksmith/checkout@v1'
     '.github/workflows/nightly.yml':
-        - 'actions/checkout@v7'
         - 'peter-evans/create-pull-request@v8'
+        - 'useblacksmith/checkout@v1'
 dependencies:
     'actions/checkout@v7':
         ref: 'v7'
@@ -60,3 +61,8 @@ dependencies:
         commit: 'sha1-86f7a0ffb25f40114606501a311ebcfaf882ea32'
         owner_id: 43724913
         repo_id: 442947557
+    'useblacksmith/checkout@v1':
+        ref: 'v1'
+        commit: 'sha1-75c49b6ed30ce59336e9252425796cfcfac155f8'
+        owner_id: 156274793
+        repo_id: 1107788336
