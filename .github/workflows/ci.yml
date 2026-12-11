@@ -28,7 +28,7 @@ permissions: {}
 jobs:
   prepare:
     name: resolve rustc LLVM
-    runs-on: ubuntu-26.04-arm
+    runs-on: blacksmith-4vcpu-ubuntu-2604-arm
     permissions:
       contents: read
     outputs:
@@ -38,7 +38,7 @@ jobs:
       llvm-majors: ${{ steps.llvm.outputs.llvm-majors }}
       rust-toolchains: ${{ steps.pin.outputs.rust-toolchains }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: useblacksmith/checkout@v1
 
       - name: Resolve the committed Rust toolchains and LLVM
         id: pin
@@ -82,10 +82,10 @@ jobs:
 
   lint:
     needs: prepare
-    runs-on: ubuntu-26.04-arm
+    runs-on: blacksmith-4vcpu-ubuntu-2604-arm
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: useblacksmith/checkout@v1
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -121,13 +121,13 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - ubuntu-26.04-arm
-          - macos-latest
+          - blacksmith-4vcpu-ubuntu-2604-arm
+          - blacksmith-6vcpu-macos-latest
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: useblacksmith/checkout@v1
 
       - name: Check production targets without dev dependencies
         run: >-
@@ -170,11 +170,15 @@ jobs:
           - ${{ fromJSON(needs.prepare.outputs.rust-toolchains).beta }}
           - ${{ fromJSON(needs.prepare.outputs.rust-toolchains).nightly }}
         platform:
-          - os: macos-latest
+          - os: blacksmith-6vcpu-macos-latest
             target: aarch64-apple-darwin
+          # Blacksmith has no Intel macOS runners.
           - os: macos-26-intel
             target: x86_64-apple-darwin
           # We don't use ubuntu-26.04-arm because we care about the apt packages available.
+          #
+          # NB: These run aya's local integration tests, and Blacksmith's native
+          # kernels lack BPF LSM and System.map, so they must stay on GHA.
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
           - os: ubuntu-24.04-arm
@@ -419,13 +423,13 @@ jobs:
   release:
     name: release
     needs: prepare
-    runs-on: ubuntu-26.04-arm
+    runs-on: blacksmith-4vcpu-ubuntu-2604-arm
     permissions:
       contents: read
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
 
@@ -466,7 +470,7 @@ jobs:
   publish-release:
     if: github.event_name == 'release' && needs.release.outputs.artifact-id != ''
     needs: release
-    runs-on: ubuntu-26.04-arm
+    runs-on: blacksmith-4vcpu-ubuntu-2604-arm
     permissions:
       contents: write
     steps:
@@ -491,7 +495,7 @@ jobs:
       - build
       - release
       - publish-release
-    runs-on: ubuntu-26.04-arm
+    runs-on: blacksmith-4vcpu-ubuntu-2604-arm
     steps:
       - name: Verify all required jobs succeeded
         env:
