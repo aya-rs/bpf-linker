@@ -92,12 +92,6 @@ jobs:
           toolchain: ${{ fromJSON(needs.prepare.outputs.rust-toolchains).nightly }}
           components: clippy,rustfmt,rust-src
 
-      # Clippy denies compiler warnings; fetch checks Cargo's manifest warnings.
-      - name: Check Cargo manifest warnings
-        env:
-          CARGO_BUILD_WARNINGS: deny
-        run: cargo fetch --locked
-
       - uses: taiki-e/install-action@v2
         with:
           tool: taplo-cli,typos-cli
@@ -112,7 +106,8 @@ jobs:
 
       - run: cargo fmt --all -- --check
 
-      - run: cargo clippy --features llvm-23,no-llvm-linking --all-targets --workspace -- --deny warnings
+      - run: cargo check  --locked --config 'build.warnings="deny"' --features llvm-23,no-llvm-linking --workspace
+      - run: cargo clippy --locked --config 'build.warnings="deny"' --features llvm-23,no-llvm-linking --workspace --all-targets
 
   bazel:
     name: bazel (${{ matrix.os }})

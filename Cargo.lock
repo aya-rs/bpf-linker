@@ -106,7 +106,6 @@ dependencies = [
  "llvm-sys 211.1.2",
  "llvm-sys 221.1.3",
  "llvm-sys 231.0.3",
- "log",
  "object",
  "regex",
  "rustc-build-sysroot",

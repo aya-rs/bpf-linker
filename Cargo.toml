@@ -41,7 +41,6 @@ llvm-sys-23 = { package = "llvm-sys", features = [
   "disable-alltargets-init",
   "no-llvm-linking",
 ], version = "231.0.0-rc2", optional = true }
-log = { version = "0.4.27" }
 thiserror = { version = "2.0.12" }
 tracing = { version = "0.1.44" }
 scopeguard = { version = "1.2.0", default-features = false }
