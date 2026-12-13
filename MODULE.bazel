@@ -105,12 +105,12 @@ toolchains.toolchain(
 toolchains.toolchain(
     name = "beta_rust_toolchains",
     edition = "2024",
-    version = "beta/2026-12-05",
+    version = "beta/2026-12-13",
 )
 toolchains.toolchain(
     name = "nightly_rust_toolchains",
     edition = "2024",
-    version = "nightly/2026-12-12",
+    version = "nightly/2026-12-13",
 )
 use_repo(
     toolchains,
