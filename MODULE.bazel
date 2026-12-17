@@ -71,16 +71,16 @@ llvm.configure(targets = [
 
 # llvm.version only sets generated LLVM version constants; from_archive
 # below selects the LLVM source archive.
-llvm.version(llvm_version = "23.1.7")
+llvm.version(llvm_version = "23.1.8")
 llvm.from_archive(
-    integrity = "sha256-8V6p1U3j6JKj5ZEuxvog9s7HWyjrXf/4Ea+R5PBWH18=",
+    integrity = "sha256-nsVqFPIISiS2hGdijoNjfhNnXBW7Z/qW+NvdKUpBt+A=",
     patch_args = ["-p1"],
     patches = [
         "@llvm//3rd_party/llvm-project/x.x/patches:llvm-http-windows-gnu.patch",
         "@llvm//3rd_party/llvm-project/x.x/patches:llvm-extra.patch",
     ],
-    strip_prefix = "llvm-project-bd7951a39a64ff0079af1bdbe48711edb39b059f",
-    urls = ["https://github.com/rust-lang/llvm-project/archive/bd7951a39a64ff0079af1bdbe48711edb39b059f.tar.gz"],
+    strip_prefix = "llvm-project-92e03afdfa564c44fe05fac9cc43180df9a9859d",
+    urls = ["https://github.com/rust-lang/llvm-project/archive/92e03afdfa564c44fe05fac9cc43180df9a9859d.tar.gz"],
 )
 use_repo(llvm, "llvm-project")
 
@@ -110,7 +110,7 @@ toolchains.toolchain(
 toolchains.toolchain(
     name = "nightly_rust_toolchains",
     edition = "2024",
-    version = "nightly/2026-12-16",
+    version = "nightly/2026-12-17",
 )
 use_repo(
     toolchains,
