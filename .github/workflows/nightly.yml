@@ -39,6 +39,10 @@ jobs:
     steps:
       - uses: useblacksmith/checkout@v1
 
+      - uses: aya-rs/aya/.github/actions/buildbuddy@main
+        with:
+          read-write-api-key: ${{ secrets.BUILDBUDDY_READ_WRITE_API_KEY }}
+
       - name: Update Rust toolchains and LLVM
         id: update
         env:

@@ -15,6 +15,9 @@ on:
       build-revision:
         required: true
         type: string
+    secrets:
+      BUILDBUDDY_READ_WRITE_API_KEY:
+        required: false
 
 permissions: {}
 
@@ -65,6 +68,11 @@ jobs:
         if: steps.artifact-restore.outputs.missing == 'true'
         with:
           persist-credentials: false
+
+      - uses: aya-rs/aya/.github/actions/buildbuddy@main
+        if: steps.artifact-restore.outputs.missing == 'true'
+        with:
+          read-write-api-key: ${{ secrets.BUILDBUDDY_READ_WRITE_API_KEY }}
 
       - name: Build and package LLVM with Bazel
         if: steps.artifact-restore.outputs.missing == 'true'

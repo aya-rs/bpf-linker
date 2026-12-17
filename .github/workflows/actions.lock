@@ -7,6 +7,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/download-artifact@v8'
         - 'actions/upload-artifact@v7'
+        - 'aya-rs/aya@main'
         - 'davidanson/markdownlint-cli2-action@v25'
         - 'dtolnay/rust-toolchain@master'
         - 'oras-project/setup-oras@v2'
@@ -15,9 +16,11 @@ workflows:
     '.github/workflows/llvm.yml':
         - 'actions/download-artifact@v8'
         - 'actions/upload-artifact@v7'
+        - 'aya-rs/aya@main'
         - 'oras-project/setup-oras@v2'
         - 'useblacksmith/checkout@v1'
     '.github/workflows/nightly.yml':
+        - 'aya-rs/aya@main'
         - 'peter-evans/create-pull-request@v8'
         - 'useblacksmith/checkout@v1'
 dependencies:
@@ -36,6 +39,11 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
+    'aya-rs/aya@main':
+        ref: 'main'
+        commit: 'sha1-8a2cb00c5116b347a849d0cd59a288a0ffb242c5'
+        owner_id: 89250617
+        repo_id: 331227477
     'davidanson/markdownlint-cli2-action@v25':
         ref: 'v25'
         commit: 'sha1-696eb3f2509270d7b882d2aa68347bc676e7af34'
