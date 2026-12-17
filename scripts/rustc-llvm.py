@@ -310,7 +310,7 @@ def build_archives(selected: str, bazel_args: list[str]) -> None:
         subprocess.run(
             [
                 "bazel", "build", "--config=release", "--config=ci",
-                "--features=-thin_lto", "--remote_timeout=120", *bazel_args,
+                "--features=-thin_lto", *bazel_args,
             ],
             check=True,
         )

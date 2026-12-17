@@ -52,8 +52,11 @@ common:release --@rules_rust//rust/settings:skip_fission_for_rust
 
 # Keep remote connections healthy.
 common:remote --grpc_keepalive_time=10s
-common:remote --remote_timeout=30
 common:remote --experimental_remote_execution_keepalive
+
+# The remote downloader must fetch an uncached archive within this timeout.
+# GitHub streams the ~280 MB llvm-project archive in about 45 seconds.
+common:remote --remote_timeout=120
 
 # Use BuildBuddy for all remote APIs.
 common:remote --bes_results_url=https://app.buildbuddy.io/invocation/
