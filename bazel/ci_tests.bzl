@@ -5,9 +5,23 @@ load("//bazel:starlark_sources.bzl", "subpackage_labels")
 
 def _ci_tests_impl(name, visibility, children):
     remote_only = select({
-        "//bazel/toolchains:linux_rbe": [],
+        "//bazel/toolchains:linux_rbe_aarch64": [],
+        "//bazel/toolchains:linux_rbe_x86_64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     })
+
+    # Native musl tests run directly on the executors, so they must match
+    # the executors' architecture.
+    native_musl = {
+        "%s-musl" % cpu: struct(
+            platform = "@rules_rs//rs/platforms:%s-unknown-linux-musl" % cpu,
+            compatible_with = select({
+                "//bazel/toolchains:linux_rbe_" + cpu: [],
+                "//conditions:default": ["@platforms//:incompatible"],
+            }),
+        )
+        for cpu in ["aarch64", "x86_64"]
+    }
     tests = list(children)
     build_targets = [child + "-build" for child in children]
     for target_name, target in native.existing_rules().items():
@@ -18,18 +32,21 @@ def _ci_tests_impl(name, visibility, children):
         if not kind.endswith("_test"):
             build_targets.append(":" + target_name)
             continue
-        platforms = {"x86_64-musl": "@rules_rs//rs/platforms:x86_64-unknown-linux-musl"}
+        platforms = dict(native_musl)
         if kind == "rust_test":
-            platforms["riscv64-musl"] = "//platforms:ci_riscv64_musl"
+            platforms["riscv64-musl"] = struct(
+                platform = "//platforms:ci_riscv64_musl",
+                compatible_with = remote_only,
+            )
         size = target["size"]
-        for suffix, platform in platforms.items():
+        for suffix, variant_platform in platforms.items():
             variant = "%s-%s-%s" % (name, suffix, target_name)
             platform_transition_test(
                 name = variant,
                 binary = ":" + target_name,
                 size = size,
-                target_compatible_with = remote_only,
-                target_platform = platform,
+                target_compatible_with = variant_platform.compatible_with,
+                target_platform = variant_platform.platform,
                 tags = tags,
             )
             tests.append(variant)

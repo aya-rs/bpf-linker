@@ -12,21 +12,31 @@ platform(
     parents = ["@platforms//host"],
 )
 
-platform(
-    name = "ci_x86_64_gnu",
-    # Hermetic LLVM defaults to glibc 2.28, which can add symbol requirements
-    # the default BuildBuddy workflow VM cannot satisfy. Use the 2.17 ABI
-    # for CI binaries and tools while leaving the runtime image to BuildBuddy.
-    constraint_values = ["@llvm//constraints/libc:gnu.2.17"],
-    exec_properties = {
-        # Name the executors' architecture rather than rely on BuildBuddy's
-        # amd64 default:
-        # https://www.buildbuddy.io/docs/rbe-platforms#action-scheduling-properties
-        "Arch": "amd64",
-    },
-    parents = ["@rules_rs//rs/platforms:x86_64-unknown-linux-gnu"],
-    visibility = ["//visibility:public"],
-)
+# Each platform names its executors' architecture rather than rely on
+# BuildBuddy's amd64 default:
+# https://www.buildbuddy.io/docs/rbe-platforms#action-scheduling-properties
+[
+    platform(
+        name = "ci_%s_gnu" % cpu,
+        # Hermetic LLVM defaults to glibc 2.28, which can add symbol
+        # requirements the executors' image cannot satisfy. Use the 2.17 ABI
+        # for CI binaries and tools.
+        constraint_values = ["@llvm//constraints/libc:gnu.2.17"],
+        exec_properties = {
+            "Arch": arch,
+            # BuildBuddy's default image has no arm64 variant. Use its Ubuntu
+            # 22.04 RBE image, pinned to the digest of its latest tag, an
+            # index with amd64 and arm64 images.
+            "container-image": "docker://gcr.io/flame-public/rbe-ubuntu22-04@sha256:c3ea6288672add20a50fafbbeba27752731b24fe6cd4d20bac6c755a0619cc80",
+        },
+        parents = ["@rules_rs//rs/platforms:%s-unknown-linux-gnu" % cpu],
+        visibility = ["//visibility:public"],
+    )
+    for cpu, arch in [
+        ("aarch64", "arm64"),
+        ("x86_64", "amd64"),
+    ]
+]
 
 platform(
     name = "ci_riscv64_musl",
