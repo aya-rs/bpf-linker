@@ -1,5 +1,9 @@
 actions:
   - name: Check production targets (Linux)
+    # BuildBuddy hosts only amd64 Linux workflow runners; arm64 requires
+    # self-hosted macOS executors:
+    # https://www.buildbuddy.io/docs/workflows-config#action
+    arch: amd64
     triggers: &triggers
       pull_request:
         branches:
@@ -10,13 +14,15 @@ actions:
     steps:
       - run: bash .github/scripts/ci-bazel.sh query --config=remote
   - name: Bazel (Linux)
+    arch: amd64
     triggers: *triggers
     # A cold repository cache can require unpacking the Rust compiler sources.
     resource_requests:
       disk: 48GB
     steps:
-      - run: bash .github/scripts/ci-bazel.sh test --config=remote
+      - run: bash .github/scripts/ci-bazel.sh test --config=remote_amd64
   - name: Nondeterminism check
+    arch: amd64
     triggers:
       schedule:
         crons:
@@ -27,4 +33,4 @@ actions:
     platform_properties:
       recycle-runner: false
     steps:
-      - run: bb detect nondeterminism --bazel_command='build --config=remote //...'
+      - run: bb detect nondeterminism --bazel_command='build --config=remote_amd64 //...'

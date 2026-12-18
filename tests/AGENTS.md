@@ -51,7 +51,7 @@ After editing:
 2. Run buildifier on tests/BUILD.bazel and any changed .bzl files.
 3. Run:
 
-   bazel test //tests:all --config=remote --cache_test_results=no \
+   bazel test //tests:all --config=remote_amd64 --cache_test_results=no \
      --test_output=errors
 
 4. Run `git diff --check`.

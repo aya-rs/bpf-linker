@@ -18,6 +18,12 @@ platform(
     # the default BuildBuddy workflow VM cannot satisfy. Use the 2.17 ABI
     # for CI binaries and tools while leaving the runtime image to BuildBuddy.
     constraint_values = ["@llvm//constraints/libc:gnu.2.17"],
+    exec_properties = {
+        # Name the executors' architecture rather than rely on BuildBuddy's
+        # amd64 default:
+        # https://www.buildbuddy.io/docs/rbe-platforms#action-scheduling-properties
+        "Arch": "amd64",
+    },
     parents = ["@rules_rs//rs/platforms:x86_64-unknown-linux-gnu"],
     visibility = ["//visibility:public"],
 )
