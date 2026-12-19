@@ -96,6 +96,12 @@ common:remote_arm64 --config=remote
 common:remote_arm64 --extra_execution_platforms=//platforms:ci_aarch64_gnu
 test:remote_arm64 --platforms=//platforms:ci_aarch64_gnu
 
+# BuildBuddy workflows run every action on the remote executors, never on the
+# runner that hosts Bazel. BPF fixtures then exercise the executors'
+# bpf-linker; GitHub Actions jobs exercise each runner's native one.
+common:executors_only --//bazel:remote_fixtures
+common:executors_only --spawn_strategy=remote
+
 # aya-rs/aya/.github/actions/buildbuddy adds the API key to this config.
 common:ci --config=remote_amd64
 
