@@ -35,5 +35,5 @@ def qemu_runner(name, target_platform, **kwargs):
         name = name,
         binary = name + "_raw",
         target_platform = target_platform,
-        **kwargs
+        **kwargs,
     )
