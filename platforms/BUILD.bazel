@@ -1,3 +1,4 @@
+load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:starlark_sources.bzl", "starlark_sources")
 
@@ -24,21 +25,17 @@ constraint_value(
 )
 
 # The Windows machine running Bazel, for native BPF fixtures. Use the gnullvm
-# ABI like the release archives: the fixtures' exec tools, including
-# bpf-linker, would otherwise need the MSVC runtime, which requires accepting
-# the Visual Studio license. Fixtures load no proc macros, so the MSVC-hosted
-# rustc works with either ABI. The constraints match rules_rs's gnullvm
-# platforms.
+# platform the Windows release archives target: the fixtures' exec tools,
+# including bpf-linker, would otherwise need the MSVC runtime, which requires
+# accepting the Visual Studio license, and rules_rs cannot link Rust for MSVC
+# from the Linux executors. Fixtures load no proc macros, so the MSVC-hosted
+# rustc works with either ABI.
 platform(
     name = "native_windows_fixtures",
-    constraint_values = [
-        ":native_fixture_exec",
-        "@llvm//constraints/windows/abi:gnullvm",
-        "@llvm//constraints/windows/crt:msvcrt",
-        # Keep native fixtures on other hosts from matching this platform.
-        "@platforms//os:windows",
-    ],
-    parents = ["@platforms//host"],
+    constraint_values = [":native_fixture_exec"],
+    parents = ["@rules_rs//rs/platforms:%s-pc-windows-gnullvm" % (
+        "aarch64" if "@platforms//cpu:aarch64" in HOST_CONSTRAINTS else "x86_64"
+    )],
 )
 
 # Each platform names its executors' architecture rather than rely on

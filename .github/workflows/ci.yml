@@ -125,6 +125,11 @@ jobs:
           - blacksmith-4vcpu-ubuntu-2604-arm
           - blacksmith-4vcpu-windows-2025
           - blacksmith-6vcpu-macos-latest
+        include:
+          # Release archives cross-compile on the executors, so one runner
+          # builds them all in the same invocation as its tests.
+          - os: blacksmith-4vcpu-ubuntu-2604-arm
+            release: true
     defaults:
       run:
         shell: bash
@@ -145,6 +150,16 @@ jobs:
         run: >-
           bash .github/scripts/ci-bazel.sh --host_jvm_args=-Xmx4g test --config=ci
           --build_metadata=COMMIT_STATUS_LABEL="Test (${{ matrix.os }})"
+          ${{ matrix.release && '//:release-archives' || '' }}
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.release && github.event_name == 'release'
+        with:
+          name: release-archives-${{ github.run_attempt }}
+          path: bazel-bin/bpf-linker-*.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
 
   build:
     permissions:
@@ -427,67 +442,16 @@ jobs:
         if: ${{ always() }}
         uses: $/.github/actions/report-disk-usage
 
-  release:
-    name: release
-    needs: prepare
-    runs-on: blacksmith-4vcpu-ubuntu-2604-arm
-    permissions:
-      contents: read
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
-    steps:
-      - uses: useblacksmith/checkout@v1
-        with:
-          persist-credentials: false
-
-      - uses: aya-rs/aya/.github/actions/buildbuddy@main
-        with:
-          read-write-api-key: ${{ secrets.BUILDBUDDY_READ_WRITE_API_KEY }}
-
-      - name: Build release
-        run: |
-          set -euo pipefail
-
-          bazel build //:release-archives \
-            --build_metadata=COMMIT_STATUS_LABEL="Build release archives" \
-            --config=release \
-            --config=ci
-
-          mkdir -p dist
-          # Rename bazel-out/<target>-opt-.../bin/bpf-linker-release[-debuginfo].tar.zst
-          # to dist/bpf-linker-<target>[-debuginfo].tar.zst.
-          while IFS= read -r src; do
-            relative="${src#bazel-out/}"
-            target="${relative%%-opt*}"
-            archive_name="${src##*/}"
-            archive_suffix="${archive_name#bpf-linker-release}"
-            install -m 0644 "$src" "dist/bpf-linker-${target}${archive_suffix}"
-          done < <(bazel cquery //:release-archives \
-            --build_metadata=COMMIT_STATUS_LABEL="List release archives" \
-            --output=files \
-            --config=release \
-            --config=ci)
-
-      - uses: actions/upload-artifact@v7
-        id: upload
-        if: github.event_name == 'release'
-        with:
-          name: release-archives-${{ github.run_attempt }}
-          path: dist/*
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
-
   publish-release:
-    if: github.event_name == 'release' && needs.release.outputs.artifact-id != ''
-    needs: release
+    if: github.event_name == 'release'
+    needs: bazel
     runs-on: blacksmith-4vcpu-ubuntu-2604-arm
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          artifact-ids: ${{ needs.release.outputs.artifact-id }}
+          name: release-archives-${{ github.run_attempt }}
           path: dist
 
       - name: Upload release assets
@@ -504,7 +468,6 @@ jobs:
       - lint
       - bazel
       - build
-      - release
       - publish-release
     runs-on: blacksmith-4vcpu-ubuntu-2604-arm
     steps:
