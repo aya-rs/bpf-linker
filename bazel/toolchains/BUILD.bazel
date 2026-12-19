@@ -19,7 +19,7 @@ declare_rustc_toolchains(
     name = "default",
     bpf_linker = "//:bpf-linker",
     edition = "2024",
-    version = "1.96.0",
+    version = "1.100.1",
 )
 
 ci_tests(

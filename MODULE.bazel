@@ -93,7 +93,7 @@ toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "too
 # independent of the Cargo MSRV and stable-toolchain jobs in ci.yml.
 toolchains.toolchain(
     edition = "2024",
-    version = "1.96.0",
+    version = "1.100.1",
 )
 
 # CI channel pins are unregistered: Bazel keeps its independent compiler above.
