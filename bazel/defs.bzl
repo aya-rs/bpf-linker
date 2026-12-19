@@ -125,7 +125,7 @@ def _bpf_filecheck_test(
     else:
         rust_bpf_binary(
             crate_type = crate_type,
-            **rust_kwargs
+            **rust_kwargs,
         )
 
     data = [
