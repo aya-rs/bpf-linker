@@ -30,7 +30,7 @@ def _release_filegroup(features, settings = {}):
     # Linux --fission=opt still splits Rust and C/C++ debug information in the
     # C/C++ ThinLTO backend and packages the resulting .dwo files into .dwp.
     # Disable only rustc's own .dwo generation: rules_rust requires nightly-only
-    # -Zsplit-dwarf-out-dir, but the Rust 1.96.0 toolchain is stable.
+    # -Zsplit-dwarf-out-dir, but the Bazel toolchain uses stable Rust.
     # https://github.com/bazelbuild/rules_rust/pull/4186
     builder.set(Label("@rules_rust//rust/settings:skip_fission_for_rust"), True)
     for setting, value in settings.items():

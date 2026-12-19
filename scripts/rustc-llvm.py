@@ -28,6 +28,8 @@ SHA = r"[0-9a-f]{40}"
 RELEASE = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 LLVM_SOURCE_COMMENT = "# @llvm-project follows the nightly_rust_toolchains pin below."
 MODULE = Path("MODULE.bazel").resolve()
+# Bazel's compiler, which follows the stable pin.
+BAZEL_TOOLCHAIN = f"{MODULE.with_name('bazel') / 'toolchains'}:default"
 
 
 class Channel(str, Enum):
@@ -361,19 +363,20 @@ def buildozer(status_label: str, *commands: str) -> str:
     return result.stdout
 
 
-def current_toolchains(status_label: str) -> dict[Channel, str]:
-    versions = buildozer(
+def current_toolchains(status_label: str) -> tuple[dict[Channel, str], str]:
+    *versions, bazel = buildozer(
         status_label,
-        *(f"print version|{MODULE}:{channel}_rust_toolchains" for channel in Channel)
+        *(f"print version|{MODULE}:{channel}_rust_toolchains" for channel in Channel),
+        f"print version|{BAZEL_TOOLCHAIN}",
     ).splitlines()
     if len(versions) != len(Channel):
-        raise ValueError("expected one pin for each Rust channel")
+        raise ValueError("expected one pin for each Rust channel and Bazel")
     current = {}
     for channel, version in zip(Channel, versions):
         rust = version.replace("/", "-", 1)
         selection_key(rust, channel)
         current[channel] = rust
-    return current
+    return current, bazel
 
 
 def llvm_selection(report: str, pin: LlvmPin) -> dict[str, str | int]:
@@ -407,7 +410,7 @@ def resolve_selection(
 def update_toolchains(
     pin: LlvmPin, candidates: dict[Channel, Candidate]
 ) -> dict[str, object] | None:
-    current = current_toolchains("Read Rust toolchain pins for update")
+    current, bazel = current_toolchains("Read Rust toolchain pins for update")
     resolved = {
         channel: resolve_selection(previous, channel, pin, candidates[channel])
         for channel, previous in current.items()
@@ -425,6 +428,10 @@ def update_toolchains(
         for channel, candidate in candidates.items()
         if candidate.rust != current[channel]
     ]
+    if candidates[Channel.STABLE].rust != bazel:
+        edits.append(
+            f"set version {json.dumps(candidates[Channel.STABLE].rust)}|{BAZEL_TOOLCHAIN}"
+        )
     if version != pin.version:
         edits.append(f"set llvm_version {json.dumps(version)}|{MODULE}:%llvm.version")
     if commit != pin.commit:
@@ -471,7 +478,7 @@ def main() -> None:
     arguments = parser.parse_args()
 
     if arguments.command == "toolchains":
-        print(json.dumps(current_toolchains("Read Rust toolchain pins")))
+        print(json.dumps(current_toolchains("Read Rust toolchain pins")[0]))
         return
     text = MODULE.read_text()
     pin = read_pin(text)

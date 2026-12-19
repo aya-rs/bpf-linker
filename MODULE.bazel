@@ -89,14 +89,9 @@ use_repo(rules_rust, "rules_rust")
 
 toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "toolchains")
 
-# Pin rustc so local and remote Bazel actions use the same toolchain. This is
-# independent of the Cargo MSRV and stable-toolchain jobs in ci.yml.
-toolchains.toolchain(
-    edition = "2024",
-    version = "1.96.0",
-)
-
-# CI channel pins are unregistered: Bazel keeps its independent compiler above.
+# Rust channel pins, advanced by scripts/rustc-llvm.py update. The Cargo CI
+# jobs use them directly. Bazel's own compiler, declared in
+# //bazel/toolchains with this repository's bpf-linker, uses the stable pin.
 toolchains.toolchain(
     name = "stable_rust_toolchains",
     edition = "2024",
@@ -115,7 +110,6 @@ toolchains.toolchain(
 use_repo(
     toolchains,
     "beta_rust_toolchains",
-    "default_rust_toolchains",
     "nightly_rust_toolchains",
     "stable_rust_toolchains",
 )
