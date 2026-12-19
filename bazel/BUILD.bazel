@@ -1,11 +1,25 @@
 load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:starlark_sources.bzl", "starlark_sources")
+load(":defs.bzl", "bool_flag")
 load(":qemu_runner.bzl", "qemu_runner")
 
 exports_files([
     "defs.bzl",
     "release.bzl",
 ])
+
+# Compile BPF test fixtures with the remote executors' bpf-linker instead of
+# the native one; see _bpf_filecheck_test in defs.bzl.
+bool_flag(
+    name = "remote_fixtures",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "remote_fixtures_enabled",
+    flag_values = {":remote_fixtures": "True"},
+    visibility = ["//:__subpackages__"],
+)
 
 qemu_runner(
     name = "qemu-riscv64",
