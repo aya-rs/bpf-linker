@@ -90,6 +90,10 @@ def bpf_btf_test(
         ] + rustc_flags + ["-Clink-arg=--emit=obj"],
     )
 
+_NATIVE_FIXTURE_EXEC = HOST_CONSTRAINTS + (
+    [Label("//platforms:native_fixture_exec")] if "@platforms//os:windows" in HOST_CONSTRAINTS else []
+)
+
 def _bpf_filecheck_test(
         name,
         src,
@@ -107,11 +111,12 @@ def _bpf_filecheck_test(
     # platform. The native variant exercises the bpf-linker of the machine
     # running Bazel: its dependencies may still build remotely, but this
     # rustc invocation executes locally. We must both mark it compatible with
-    # host and tag it no-remote-exec due to Bazel quirks. The remote variant
+    # host and tag it no-remote-exec due to Bazel quirks. On Windows it also
+    # selects //platforms:native_windows_fixtures. The remote variant
     # exercises the bpf-linker of the remote executors instead.
     variants = {
         "native": struct(
-            exec_compatible_with = HOST_CONSTRAINTS,
+            exec_compatible_with = _NATIVE_FIXTURE_EXEC,
             tags = ["no-remote-exec"],
         ),
         "remote": struct(

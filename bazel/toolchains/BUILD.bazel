@@ -2,17 +2,19 @@ load("@rules_rs//rs/toolchains:declare_rustc_toolchains.bzl", "declare_rustc_too
 load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:starlark_sources.bzl", "starlark_sources")
 
-# Cross-platform tests run on a Linux remote execution platform.
+# Cross-platform tests run on a Linux remote execution platform. Each value is
+# the exact --extra_execution_platforms list of a remote_<arch> config in
+# .bazelrc.
 [
     config_setting(
         name = "linux_rbe_" + cpu,
-        values = {"extra_execution_platforms": "//platforms:ci_%s_gnu" % cpu},
+        values = {"extra_execution_platforms": platforms},
         visibility = ["//:__subpackages__"],
     )
-    for cpu in [
-        "aarch64",
-        "x86_64",
-    ]
+    for cpu, platforms in {
+        "aarch64": "//platforms:ci_aarch64_gnu",
+        "x86_64": "//platforms:ci_x86_64_gnu,//platforms:native_windows_fixtures",
+    }.items()
 ]
 
 declare_rustc_toolchains(

@@ -12,6 +12,35 @@ platform(
     parents = ["@platforms//host"],
 )
 
+# On Windows, native BPF fixtures require this constraint, so only
+# native_windows_fixtures can execute them; see _bpf_filecheck_test in
+# //bazel:defs.bzl.
+constraint_setting(name = "fixture_exec")
+
+constraint_value(
+    name = "native_fixture_exec",
+    constraint_setting = ":fixture_exec",
+    visibility = ["//:__subpackages__"],
+)
+
+# The Windows machine running Bazel, for native BPF fixtures. Use the gnullvm
+# ABI like the release archives: the fixtures' exec tools, including
+# bpf-linker, would otherwise need the MSVC runtime, which requires accepting
+# the Visual Studio license. Fixtures load no proc macros, so the MSVC-hosted
+# rustc works with either ABI. The constraints match rules_rs's gnullvm
+# platforms.
+platform(
+    name = "native_windows_fixtures",
+    constraint_values = [
+        ":native_fixture_exec",
+        "@llvm//constraints/windows/abi:gnullvm",
+        "@llvm//constraints/windows/crt:msvcrt",
+        # Keep native fixtures on other hosts from matching this platform.
+        "@platforms//os:windows",
+    ],
+    parents = ["@platforms//host"],
+)
+
 # Each platform names its executors' architecture rather than rely on
 # BuildBuddy's amd64 default:
 # https://www.buildbuddy.io/docs/rbe-platforms#action-scheduling-properties
