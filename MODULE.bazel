@@ -110,7 +110,7 @@ toolchains.toolchain(
 toolchains.toolchain(
     name = "nightly_rust_toolchains",
     edition = "2024",
-    version = "nightly/2026-12-18",
+    version = "nightly/2026-12-19",
 )
 use_repo(
     toolchains,
