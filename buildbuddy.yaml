@@ -25,7 +25,7 @@ actions:
     resource_requests:
       disk: 48GB
     steps:
-      - run: bash .github/scripts/ci-bazel.sh test --config=remote_$EXECUTOR_ARCH
+      - run: bash .github/scripts/ci-bazel.sh test --config=remote_$EXECUTOR_ARCH --config=executors_only
   - <<: *bazel
     name: Bazel (Linux, arm64 executors)
     env:
@@ -42,4 +42,4 @@ actions:
     platform_properties:
       recycle-runner: false
     steps:
-      - run: bb detect nondeterminism --bazel_command='build --config=remote_amd64 //...'
+      - run: bb detect nondeterminism --bazel_command='build --config=remote_amd64 --config=executors_only //...'
