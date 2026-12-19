@@ -123,6 +123,7 @@ jobs:
       matrix:
         os:
           - blacksmith-4vcpu-ubuntu-2604-arm
+          - blacksmith-4vcpu-windows-2025
           - blacksmith-6vcpu-macos-latest
     defaults:
       run:

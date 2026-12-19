@@ -65,8 +65,14 @@ common:remote --experimental_remote_downloader=grpcs://remote.buildbuddy.io
 common:remote --remote_cache=grpcs://remote.buildbuddy.io
 common:remote --remote_executor=grpcs://remote.buildbuddy.io
 
-# Remote tests execute on Linux even when the Bazel client runs on Windows.
+# Remote actions execute on Linux even when the Bazel client runs on Windows.
+# Once BAZEL_SH or --shell_executable sets a shell, Bazel uses it for every
+# exec platform[1], and the Windows client sets BAZEL_SH to any Bash it finds[2].
+#
+# [1]: https://github.com/bazelbuild/bazel/blob/9.3.3/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java#L130-L137
+# [2]: https://github.com/bazelbuild/bazel/blob/9.3.3/src/main/cpp/blaze_util_windows.cc#L1456-L1476
 common:remote --action_env=PATH=/bin:/usr/bin
+common:remote --shell_executable=/bin/bash
 
 # Minimize network traffic.
 common:remote --remote_cache_compression
