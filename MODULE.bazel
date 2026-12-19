@@ -18,7 +18,7 @@ bazel_dep(
 )
 
 bazel_dep(name = "rules_qemu", version = "0.3.0")
-bazel_dep(name = "rules_rs", version = "0.2.6")
+bazel_dep(name = "rules_rs", version = "0.2.7")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 bazel_dep(name = "tar.bzl", version = "0.10.9")
 bazel_dep(name = "toml2json", version = "0.0.29")
