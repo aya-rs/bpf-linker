@@ -25,11 +25,14 @@ _WINDOWS_FIXTURE_PLATFORMS = [
     ]
 ]
 
+# Bazel's compiler: the stable Rust pin in MODULE.bazel, which
+# scripts/rustc-llvm.py update keeps this version equal to, with this
+# repository's bpf-linker.
 declare_rustc_toolchains(
     name = "default",
     bpf_linker = "//:bpf-linker",
     edition = "2024",
-    version = "1.96.0",
+    version = "1.100.1",
 )
 
 ci_tests(
