@@ -123,7 +123,13 @@ jobs:
       matrix:
         os:
           - blacksmith-4vcpu-ubuntu-2604-arm
+          - blacksmith-4vcpu-windows-2025
           - blacksmith-6vcpu-macos-latest
+    # On Windows, native fixtures build bpf-linker against the MSVC runtime,
+    # which windows_support fetches only after this accepts its license:
+    # https://visualstudio.microsoft.com/license-terms
+    env:
+      BAZEL_MSVC_RUNTIME_VISUAL_STUDIO_EULA: "1"
     defaults:
       run:
         shell: bash
