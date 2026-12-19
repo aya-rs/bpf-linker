@@ -18,7 +18,7 @@ bazel_dep(
 )
 
 bazel_dep(name = "rules_qemu", version = "0.3.0")
-bazel_dep(name = "rules_rs", version = "0.2.6")
+bazel_dep(name = "rules_rs", version = "0.2.7")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 bazel_dep(name = "tar.bzl", version = "0.10.9")
 bazel_dep(name = "toml2json", version = "0.0.29")
@@ -93,7 +93,7 @@ toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "too
 # independent of the Cargo MSRV and stable-toolchain jobs in ci.yml.
 toolchains.toolchain(
     edition = "2024",
-    version = "1.96.0",
+    version = "1.100.1",
 )
 
 # CI channel pins are unregistered: Bazel keeps its independent compiler above.
