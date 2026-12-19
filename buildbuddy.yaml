@@ -25,7 +25,12 @@ actions:
     resource_requests:
       disk: 48GB
     steps:
-      - run: bash .github/scripts/ci-bazel.sh test --config=remote_$EXECUTOR_ARCH
+      # Run every action on the executors, never on this runner. BPF fixtures
+      # then exercise the executors' bpf-linker; GitHub Actions jobs exercise
+      # each runner's native one.
+      - run: >-
+          bash .github/scripts/ci-bazel.sh test --config=remote_$EXECUTOR_ARCH
+          --//bazel:remote_fixtures --spawn_strategy=remote
   - <<: *bazel
     name: Bazel (Linux, arm64 executors)
     env:
