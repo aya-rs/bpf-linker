@@ -102,31 +102,52 @@ def _bpf_filecheck_test(
         check_prefixes = ""):
     fixture_name = name + "-fixture"
     bpf_name = fixture_name + "-bpfel"
-    rust_kwargs = {
-        "name": bpf_name,
-        "crate_name": crate_name or _crate_name(src),
-        "crate_root": src,
-        "compile_data": compile_data,
-        "deps": deps,
-        # Exercise the native bpf-linker on each CI host. Its dependencies may
-        # still build remotely, but this rustc invocation must execute locally.
-        # We must both mark it compatible with host and tag it no-remote-exec
-        # due to Bazel quirks.
-        "exec_compatible_with": HOST_CONSTRAINTS,
-        "rustc_flags": rustc_flags,
-        "srcs": [src],
-        "tags": [
-            "manual",
-            "no-remote-exec",
-        ],
+
+    # The fixture's rustc invocation runs bpf-linker built for its exec
+    # platform. The native variant exercises the bpf-linker of the machine
+    # running Bazel: its dependencies may still build remotely, but this
+    # rustc invocation executes locally. We must both mark it compatible with
+    # host and tag it no-remote-exec due to Bazel quirks. The remote variant
+    # exercises the bpf-linker of the remote executors instead.
+    variants = {
+        "native": struct(
+            exec_compatible_with = HOST_CONSTRAINTS,
+            tags = ["no-remote-exec"],
+        ),
+        "remote": struct(
+            exec_compatible_with = [],
+            tags = [],
+        ),
     }
-    if crate_type == "cdylib":
-        rust_bpf_shared_library(**rust_kwargs)
-    else:
-        rust_bpf_binary(
-            crate_type = crate_type,
-            **rust_kwargs,
-        )
+    for variant_name, variant in variants.items():
+        rust_kwargs = {
+            "name": "%s-%s" % (bpf_name, variant_name),
+            "crate_name": crate_name or _crate_name(src),
+            "crate_root": src,
+            "compile_data": compile_data,
+            "deps": deps,
+            "exec_compatible_with": variant.exec_compatible_with,
+            "rustc_flags": rustc_flags,
+            "srcs": [src],
+            "tags": ["manual"] + variant.tags,
+        }
+        if crate_type == "cdylib":
+            rust_bpf_shared_library(**rust_kwargs)
+        else:
+            rust_bpf_binary(
+                crate_type = crate_type,
+                **rust_kwargs,
+            )
+
+    # Tags are not configurable, so select between the variants instead.
+    native.alias(
+        name = bpf_name,
+        actual = select({
+            Label("//bazel:remote_fixtures_enabled"): bpf_name + "-remote",
+            "//conditions:default": bpf_name + "-native",
+        }),
+        tags = ["manual"],
+    )
 
     data = [
         bpf_name,
@@ -151,3 +172,12 @@ def _bpf_filecheck_test(
         data = data,
         env = env,
     )
+
+def _bool_flag_impl(_ctx):
+    return []
+
+bool_flag = rule(
+    implementation = _bool_flag_impl,
+    build_setting = config.bool(flag = True),
+    doc = "A boolean command-line flag.",
+)
