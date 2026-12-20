@@ -67,7 +67,9 @@ common:remote --shell_executable=/bin/bash
 # Minimize network traffic.
 common:remote --remote_cache_compression
 common:remote --experimental_remote_cache_chunking
-common:remote --remote_download_toplevel
+# Download outputs only for invocations that read them, which pass
+# --remote_download_outputs=toplevel. Local actions still fetch their inputs.
+common:remote --remote_download_outputs=minimal
 
 # Record remote builds for cache and execution diagnostics.
 common:remote --remote_grpc_log=bazel-remote-grpc.log

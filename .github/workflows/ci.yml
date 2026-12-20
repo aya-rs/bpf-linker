@@ -267,6 +267,7 @@ jobs:
             # and download only the archive for this target.
             python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR" \
               --build_metadata=COMMIT_STATUS_LABEL="Restore LLVM $LLVM_MAJOR ($TARGET, ${{ matrix.toolchain }})" \
+              --remote_download_outputs=toplevel \
               "//:llvm-archive-${TARGET}"
             tar --zstd -xf "bazel-bin/llvm-archive-${TARGET}.tar.zst" -C "$LLVM_INSTALL_DIR"
           else

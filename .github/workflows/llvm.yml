@@ -81,7 +81,7 @@ jobs:
           python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR"
           --build_metadata=COMMIT_STATUS_LABEL="Build LLVM $LLVM_MAJOR archives"
           //:llvm-archives
-          ${{ github.event_name == 'pull_request' && '--remote_download_minimal' || '' }}
+          ${{ github.event_name != 'pull_request' && '--remote_download_outputs=toplevel' || '' }}
 
       - uses: actions/upload-artifact@v7
         id: upload
