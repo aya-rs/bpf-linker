@@ -24,10 +24,21 @@ ty_test(
 test_suite(
     name = "check",
     tests = [
+        ":bazel-build-test",
         ":ruff",
         ":rustc-llvm-test",
         ":ty",
     ],
+)
+
+py_test(
+    name = "bazel-build-test",
+    size = "small",
+    srcs = ["bazel-build_test.py"],
+    data = ["bazel-build.py"],
+    env = {"PYTHONDONTWRITEBYTECODE": "1"},
+    main = "bazel-build_test.py",
+    python_version = "3.10",
 )
 
 py_test(

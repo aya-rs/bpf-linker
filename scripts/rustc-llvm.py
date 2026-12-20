@@ -306,11 +306,11 @@ def build_archives(selected: str, bazel_args: list[str]) -> None:
     original_lock = lock.read_bytes()
     try:
         MODULE.write_text(selected)
-        # Linkers using an older LLVM need native objects, not newer bitcode.
+        # Prints the archives' paths.
         subprocess.run(
             [
-                "bazel", "build", "--config=release", "--config=ci",
-                "--features=-thin_lto", *bazel_args,
+                sys.executable, "-B", Path(__file__).with_name("bazel-build.py"),
+                "--config=ci", *bazel_args,
             ],
             check=True,
         )
