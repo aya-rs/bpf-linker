@@ -35,21 +35,6 @@ common --copt=-DNDEBUG
 # to keep the runtime build hermetic.
 common --per_file_copt=external/llvm.*/libcxx(abi)?/.*@-nostdinc++
 
-common:release --compilation_mode=opt
-common:release --copt=-g
-common:release --features=thin_lto
-common:release --strip=never
-common:release --@rules_rust//rust/settings:codegen_units=1
-common:release --@rules_rust//rust/settings:extra_rustc_flag=-Cdebuginfo=2
-common:release --@rules_rust//rust/settings:extra_rustc_flag=-Cdwarf-version=5
-common:release --@rules_rust//rust/settings:extra_rustc_flag=-Cstrip=none
-# Linux --fission=opt still splits Rust and C/C++ debug information in the
-# C/C++ ThinLTO backend and packages the resulting .dwo files into .dwp.
-# Disable only rustc's own .dwo generation: rules_rust requires nightly-only
-# -Zsplit-dwarf-out-dir, but the Rust 1.96.0 toolchain is stable.
-# https://github.com/bazelbuild/rules_rust/pull/4186
-common:release --@rules_rust//rust/settings:skip_fission_for_rust
-
 # Keep remote connections healthy.
 common:remote --grpc_keepalive_time=10s
 common:remote --experimental_remote_execution_keepalive
