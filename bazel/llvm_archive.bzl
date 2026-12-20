@@ -1,9 +1,9 @@
 """Package the Bazel-built LLVM libraries and tools for use by Cargo builds."""
 
 load("@bazel_lib//lib:copy_file.bzl", "copy_file")
-load("@bazel_lib//lib:transitions.bzl", "platform_transition_filegroup")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@tar.bzl", "tar")
+load(":release.bzl", "release_llvm_archive_filegroup")
 
 def _mtree_line(path, type, content = None):
     line = "{} uid=0 gid=0 time=1672560000 mode=0755 type={} nlink=1".format(
@@ -139,9 +139,9 @@ def llvm_archive(name, cxxstdlibs, filecheck, llvm, shared):
     )
 
 def llvm_archive_for_platform(name, archive, target_platform):
-    """Build an LLVM archive for a target platform and give it a unique name."""
+    """Build a release LLVM archive for a target platform with a unique name."""
     transitioned = name + "-transitioned"
-    platform_transition_filegroup(
+    release_llvm_archive_filegroup(
         name = transitioned,
         srcs = [archive],
         target_platform = target_platform,
