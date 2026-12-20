@@ -65,8 +65,19 @@ common:remote --experimental_remote_downloader=grpcs://remote.buildbuddy.io
 common:remote --remote_cache=grpcs://remote.buildbuddy.io
 common:remote --remote_executor=grpcs://remote.buildbuddy.io
 
-# Remote tests execute on Linux even when the Bazel client runs on Windows.
+# Remote actions execute on Linux even when the Bazel client runs on Windows,
+# but Bazel derives each action's shell and PATH from the client's OS. Once
+# BAZEL_SH or --shell_executable sets a shell, Bazel uses it for every exec
+# platform[1], and the Windows client sets BAZEL_SH to any Bash it finds[2].
+# --action_env does not reach exec configurations, whose default PATH on
+# Windows is a semicolon-separated list[3]; use the non-Windows default there.
+#
+# [1]: https://github.com/bazelbuild/bazel/blob/9.3.3/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java#L130-L137
+# [2]: https://github.com/bazelbuild/bazel/blob/9.3.3/src/main/cpp/blaze_util_windows.cc#L1456-L1476
+# [3]: https://github.com/bazelbuild/bazel/blob/9.3.3/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java#L347-L372
 common:remote --action_env=PATH=/bin:/usr/bin
+common:remote --host_action_env=PATH=/bin:/usr/bin:/usr/local/bin
+common:remote --shell_executable=/bin/bash
 
 # Minimize network traffic.
 common:remote --remote_cache_compression
@@ -89,11 +100,21 @@ common:remote --jobs=400
 # architecture. It makes their Linux toolchains available for remote actions
 # and, since Bazel defaults the target platform to the client host, makes
 # tests target that platform too.
+#
+# On Windows clients, native BPF fixtures execute on the gnullvm platform of
+# the client's architecture, which the Windows release archives also target.
+# The MSVC host platform's runtime requires accepting the Visual Studio
+# license, and rules_rs cannot link Rust for MSVC from the Linux executors.
+# Fixtures load no proc macros, so the MSVC-hosted rustc works there. List
+# these platforms after the executors: Bazel picks the first compatible exec
+# platform, so only targets the executors cannot run select them. The last
+# --extra_execution_platforms wins, and //bazel/toolchains:linux_rbe_<cpu>
+# matches each list exactly.
 common:remote_amd64 --config=remote
-common:remote_amd64 --extra_execution_platforms=//platforms:ci_x86_64_gnu
+common:remote_amd64 --extra_execution_platforms=//platforms:ci_x86_64_gnu,@rules_rs//rs/platforms:aarch64-pc-windows-gnullvm,@rules_rs//rs/platforms:x86_64-pc-windows-gnullvm
 test:remote_amd64 --platforms=//platforms:ci_x86_64_gnu
 common:remote_arm64 --config=remote
-common:remote_arm64 --extra_execution_platforms=//platforms:ci_aarch64_gnu
+common:remote_arm64 --extra_execution_platforms=//platforms:ci_aarch64_gnu,@rules_rs//rs/platforms:aarch64-pc-windows-gnullvm,@rules_rs//rs/platforms:x86_64-pc-windows-gnullvm
 test:remote_arm64 --platforms=//platforms:ci_aarch64_gnu
 
 # aya-rs/aya/.github/actions/buildbuddy adds the API key to this config.

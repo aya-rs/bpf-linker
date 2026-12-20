@@ -2,11 +2,21 @@ load("@rules_rs//rs/toolchains:declare_rustc_toolchains.bzl", "declare_rustc_too
 load("//bazel:ci_tests.bzl", "ci_tests")
 load("//bazel:starlark_sources.bzl", "starlark_sources")
 
-# Cross-platform tests run on a Linux remote execution platform.
+# Native BPF fixtures on Windows clients execute on these; see .bazelrc.
+WINDOWS_FIXTURE_PLATFORMS = [
+    "@rules_rs//rs/platforms:aarch64-pc-windows-gnullvm",
+    "@rules_rs//rs/platforms:x86_64-pc-windows-gnullvm",
+]
+
+# Cross-platform tests run on a Linux remote execution platform. Each value is
+# the exact --extra_execution_platforms list of a remote_<arch> config in
+# .bazelrc.
 [
     config_setting(
         name = "linux_rbe_" + cpu,
-        values = {"extra_execution_platforms": "//platforms:ci_%s_gnu" % cpu},
+        values = {"extra_execution_platforms": ",".join(
+            ["//platforms:ci_%s_gnu" % cpu] + WINDOWS_FIXTURE_PLATFORMS,
+        )},
         visibility = ["//:__subpackages__"],
     )
     for cpu in [
