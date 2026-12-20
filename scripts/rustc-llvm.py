@@ -306,14 +306,7 @@ def build_archives(selected: str, bazel_args: list[str]) -> None:
     original_lock = lock.read_bytes()
     try:
         MODULE.write_text(selected)
-        # Linkers using an older LLVM need native objects, not newer bitcode.
-        subprocess.run(
-            [
-                "bazel", "build", "--config=release", "--config=ci",
-                "--features=-thin_lto", *bazel_args,
-            ],
-            check=True,
-        )
+        subprocess.run(["bazel", "build", "--config=ci", *bazel_args], check=True)
     finally:
         # The next build or Cargo test uses the checkout's original selection.
         MODULE.write_bytes(original)

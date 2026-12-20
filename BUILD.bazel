@@ -9,6 +9,7 @@ load("//bazel:llvm_archive.bzl", "llvm_archive", "llvm_archive_for_platform")
 load(
     "//bazel:release.bzl",
     "bpf_linker_release",
+    "release_archive_for_platform",
     "release_linux_filegroup",
     "release_macos_filegroup",
     "release_windows_filegroup",
@@ -190,35 +191,29 @@ RELEASE_TARGETS = {
     "x86_64-unknown-linux-musl": release_linux_filegroup,
 }
 
-[
-    release_filegroup(
-        name = "release-" + target,
-        srcs = [":bpf-linker-release"],
-        tags = ["manual"],
-        target_platform = "@rules_rs//rs/platforms:" + target,
-    )
-    for target, release_filegroup in RELEASE_TARGETS.items()
+# Name each archive as it is published: bpf-linker-<target>[-debuginfo].tar.zst.
+RELEASE_ARCHIVE_SUFFIXES = [
+    "",
+    "-debuginfo",
 ]
 
 [
-    release_filegroup(
-        name = "release-debuginfo-" + target,
-        srcs = [":bpf-linker-release-debuginfo"],
-        tags = ["manual"],
+    release_archive_for_platform(
+        name = "bpf-linker-" + target + suffix,
+        archive = ":bpf-linker-release" + suffix,
+        release_filegroup = release_filegroup,
         target_platform = "@rules_rs//rs/platforms:" + target,
     )
     for target, release_filegroup in RELEASE_TARGETS.items()
+    for suffix in RELEASE_ARCHIVE_SUFFIXES
 ]
 
 filegroup(
     name = "release-archives",
     srcs = [
-        archive
+        ":bpf-linker-" + target + suffix
         for target in RELEASE_TARGETS
-        for archive in [
-            ":release-" + target,
-            ":release-debuginfo-" + target,
-        ]
+        for suffix in RELEASE_ARCHIVE_SUFFIXES
     ],
     tags = ["manual"],
 )
