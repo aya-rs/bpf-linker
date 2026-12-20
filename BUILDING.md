@@ -7,7 +7,7 @@ requiring a separately installed LLVM. It uses the pinned Rust toolchain and
 builds the pinned LLVM revision from source:
 
 ```sh
-bazel build //:bpf-linker --config=release
+bazel build //:bpf-linker --compilation_mode=opt
 ```
 
 The resulting executable is available under `bazel-bin/`.
@@ -15,8 +15,11 @@ The resulting executable is available under `bazel-bin/`.
 To build release archives for every supported platform, run:
 
 ```sh
-bazel build //:release-archives --config=release
+bazel build //:release-archives
 ```
+
+The archives are named as they are published, for example
+`bazel-bin/bpf-linker-x86_64-unknown-linux-musl.tar.zst`.
 
 ## Building bpf-linker with Cargo
 
@@ -62,12 +65,10 @@ tar --zstd -xpf llvm-archive-x86_64-unknown-linux-gnu.tar.zst \
 #### Building LLVM with Bazel
 
 The repository's Bazel graph builds the pinned LLVM revision from source and
-can package its outputs in the same layout as the ghcr.io artifact. It's
-recommended to disable ThinLTO to avoid linker errors if your system linker
-uses a different LLVM version than the one you're building.
+can package its outputs in the same layout as the ghcr.io artifact.
 
 ```sh
-bazel build //:llvm-archive --config=release --features=-thin_lto
+bazel build //:llvm-archive
 mkdir llvm
 tar --zstd -xpf bazel-bin/llvm-archive.tar.zst -C llvm/
 ```

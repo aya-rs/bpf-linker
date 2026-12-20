@@ -22,6 +22,8 @@ from typing import NamedTuple
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import bazel_build
+
 SHA = r"[0-9a-f]{40}"
 RELEASE = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 LLVM_SOURCE_COMMENT = "# @llvm-project follows the nightly_rust_toolchains pin below."
@@ -306,14 +308,7 @@ def build_archives(selected: str, bazel_args: list[str]) -> None:
     original_lock = lock.read_bytes()
     try:
         MODULE.write_text(selected)
-        # Linkers using an older LLVM need native objects, not newer bitcode.
-        subprocess.run(
-            [
-                "bazel", "build", "--config=release", "--config=ci",
-                "--features=-thin_lto", *bazel_args,
-            ],
-            check=True,
-        )
+        print(*bazel_build.build(["--config=ci", *bazel_args]), sep="\n")
     finally:
         # The next build or Cargo test uses the checkout's original selection.
         MODULE.write_bytes(original)

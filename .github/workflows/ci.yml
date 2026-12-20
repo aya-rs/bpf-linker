@@ -145,6 +145,7 @@ jobs:
         run: >-
           bash .github/scripts/ci-bazel.sh --host_jvm_args=-Xmx4g test --config=ci
           --build_metadata=COMMIT_STATUS_LABEL="Test (${{ matrix.os }})"
+          //:release-archives
 
   build:
     permissions:
@@ -427,15 +428,18 @@ jobs:
         if: ${{ always() }}
         uses: $/.github/actions/report-disk-usage
 
-  release:
+  # Releases need write access to upload archives, and job permissions
+  # cannot depend on the event, so two jobs share these steps. Every run
+  # builds the archives and lists them, so a missing one fails before a
+  # release; only releases download and upload them.
+  release-dry-run:
     name: release
+    if: github.event_name != 'release'
     needs: prepare
     runs-on: blacksmith-4vcpu-ubuntu-2604-arm
     permissions:
       contents: read
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
-    steps:
+    steps: &release-steps
       - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
@@ -444,58 +448,32 @@ jobs:
         with:
           read-write-api-key: ${{ secrets.BUILDBUDDY_READ_WRITE_API_KEY }}
 
-      - name: Build release
-        run: |
-          set -euo pipefail
-
-          bazel build //:release-archives \
-            --build_metadata=COMMIT_STATUS_LABEL="Build release archives" \
-            --config=release \
-            --config=ci
-
-          mkdir -p dist
-          # Rename bazel-out/<target>-opt-.../bin/bpf-linker-release[-debuginfo].tar.zst
-          # to dist/bpf-linker-<target>[-debuginfo].tar.zst.
-          while IFS= read -r src; do
-            relative="${src#bazel-out/}"
-            target="${relative%%-opt*}"
-            archive_name="${src##*/}"
-            archive_suffix="${archive_name#bpf-linker-release}"
-            install -m 0644 "$src" "dist/bpf-linker-${target}${archive_suffix}"
-          done < <(bazel cquery //:release-archives \
-            --build_metadata=COMMIT_STATUS_LABEL="List release archives" \
-            --output=files \
-            --config=release \
-            --config=ci)
-
-      - uses: actions/upload-artifact@v7
-        id: upload
-        if: github.event_name == 'release'
-        with:
-          name: release-archives-${{ github.run_attempt }}
-          path: dist/*
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
-
-  publish-release:
-    if: github.event_name == 'release' && needs.release.outputs.artifact-id != ''
-    needs: release
-    runs-on: blacksmith-4vcpu-ubuntu-2604-arm
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          artifact-ids: ${{ needs.release.outputs.artifact-id }}
-          path: dist
-
-      - name: Upload release assets
+      - name: Build release archives
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$RELEASE_TAG" dist/*
+        run: |
+          set -euo pipefail
+
+          archives=$(python3 -B scripts/bazel_build.py //:release-archives \
+            --build_metadata=COMMIT_STATUS_LABEL="Build release archives" \
+            --config=ci \
+            ${{ github.event_name == 'release' && '--remote_download_outputs=toplevel' || '' }})
+          mapfile -t archives <<< "$archives"
+          printf '%s\n' "${archives[@]}"
+          if [[ $GITHUB_EVENT_NAME == release ]]; then
+            gh release upload "$RELEASE_TAG" "${archives[@]}"
+          fi
+
+  release-publish:
+    name: release
+    if: github.event_name == 'release'
+    needs: prepare
+    runs-on: blacksmith-4vcpu-ubuntu-2604-arm
+    permissions:
+      contents: write
+    steps: *release-steps
 
   check:
     if: ${{ !cancelled() }}
@@ -504,8 +482,8 @@ jobs:
       - lint
       - bazel
       - build
-      - release
-      - publish-release
+      - release-dry-run
+      - release-publish
     runs-on: blacksmith-4vcpu-ubuntu-2604-arm
     steps:
       - name: Verify all required jobs succeeded
@@ -513,6 +491,7 @@ jobs:
           JOBS: ${{ toJSON(needs) }}
         run: |
           jq --exit-status --arg event "$GITHUB_EVENT_NAME" '
-            .["publish-release"].result == (if $event == "release" then "success" else "skipped" end)
-            and (del(.["publish-release"]) | all(.[]; .result == "success"))
+            .["release-dry-run"].result == (if $event == "release" then "skipped" else "success" end)
+            and .["release-publish"].result == (if $event == "release" then "success" else "skipped" end)
+            and (del(.["release-dry-run"], .["release-publish"]) | all(.[]; .result == "success"))
           ' <<< "$JOBS"
