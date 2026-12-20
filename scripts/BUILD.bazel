@@ -34,7 +34,10 @@ py_test(
     name = "rustc-llvm-test",
     size = "small",
     srcs = ["rustc-llvm_test.py"],
-    data = ["rustc-llvm.py"],
+    data = [
+        "bazel_build.py",
+        "rustc-llvm.py",
+    ],
     env = {"PYTHONDONTWRITEBYTECODE": "1"},
     main = "rustc-llvm_test.py",
     python_version = "3.10",
