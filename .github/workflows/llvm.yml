@@ -65,30 +65,37 @@ jobs:
           echo "missing=$missing" >> "$GITHUB_OUTPUT"
 
       - uses: useblacksmith/checkout@v1
-        if: steps.artifact-restore.outputs.missing == 'true'
         with:
           persist-credentials: false
 
       - uses: aya-rs/aya/.github/actions/buildbuddy@main
-        if: steps.artifact-restore.outputs.missing == 'true'
         with:
           read-write-api-key: ${{ secrets.BUILDBUDDY_READ_WRITE_API_KEY }}
 
       - name: Build and package LLVM with Bazel
-        if: steps.artifact-restore.outputs.missing == 'true'
-        # A PR consumer only retrieves the archive for its own target.
-        run: >-
-          python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR"
-          --build_metadata=COMMIT_STATUS_LABEL="Build LLVM $LLVM_MAJOR archives"
-          //:llvm-archives
-          ${{ github.event_name == 'pull_request' && '--remote_download_minimal' || '' }}
+        id: archives
+        # Every run builds and lists the archives, so a missing one fails
+        # before publishing. Only runs that upload them download them: a PR
+        # consumer retrieves just the archive for its own target.
+        run: |
+          set -euo pipefail
+          archives=$(python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR" \
+            --build_metadata=COMMIT_STATUS_LABEL="Build LLVM $LLVM_MAJOR archives" \
+            //:llvm-archives \
+            ${{ steps.artifact-restore.outputs.missing == 'true' && github.event_name != 'pull_request' && '--remote_download_outputs=toplevel' || '' }})
+          printf '%s\n' "$archives"
+          {
+            echo 'paths<<EOF'
+            printf '%s\n' "$archives"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         id: upload
         if: steps.artifact-restore.outputs.missing == 'true' && github.event_name != 'pull_request'
         with:
           name: llvm-${{ inputs.major }}-${{ github.run_attempt }}
-          path: bazel-bin/llvm-archive-*.tar.zst
+          path: ${{ steps.archives.outputs.paths }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
