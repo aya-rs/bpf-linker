@@ -1,3 +1,7 @@
+# Check out LF line endings everywhere: Windows clients send sources to Linux
+# executors, and Buildifier rejects CRLF.
+* text=auto eol=lf
+
 # Exclude dev-only Bazel packages from downstream target discovery.
 /bazel/format export-ignore
 /scripts/BUILD.bazel export-ignore
