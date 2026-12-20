@@ -265,10 +265,11 @@ jobs:
           elif [[ $GITHUB_EVENT_NAME == pull_request && $error == *": not found" ]]; then
             # PRs cannot publish to GHCR. Reuse the producer's Bazel build
             # and download only the archive for this target.
-            python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR" \
+            archive=$(python3 -B scripts/rustc-llvm.py build-archives "$LLVM_MAJOR" \
               --build_metadata=COMMIT_STATUS_LABEL="Restore LLVM $LLVM_MAJOR ($TARGET, ${{ matrix.toolchain }})" \
-              "//:llvm-archive-${TARGET}"
-            tar --zstd -xf "bazel-bin/llvm-archive-${TARGET}.tar.zst" -C "$LLVM_INSTALL_DIR"
+              --remote_download_outputs=toplevel \
+              "//:llvm-archive-${TARGET}")
+            tar --zstd -xf "$archive" -C "$LLVM_INSTALL_DIR"
           else
             printf '%s\n' "$error" >&2
             exit 1
