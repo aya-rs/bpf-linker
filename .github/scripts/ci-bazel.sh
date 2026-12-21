@@ -9,7 +9,8 @@ for arg in "$@"; do
       exec bazel "$@" --ignore_dev_dependency --lockfile_mode=off //:bpf-linker
       ;;
     test)
-      # Static musl tests run on glibc workers, with RISC-V using QEMU.
+      # Static musl tests run on glibc workers, with other architectures using
+      # QEMU.
       # The default test toolchain requires matching platform constraints.
       exec bazel "$@" --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false //...
       ;;
