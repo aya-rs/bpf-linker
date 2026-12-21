@@ -21,10 +21,13 @@ actions:
     triggers: *triggers
     env:
       EXECUTOR_ARCH: amd64
+    # Recycled runners keep Bazel's analysis cache between runs, which needs
+    # more than the default heap.
     resource_requests:
       disk: 48GB
+      memory: 16GB
     steps:
-      - run: bash .github/scripts/ci-bazel.sh test --config=remote_$EXECUTOR_ARCH --config=executors_only
+      - run: bash .github/scripts/ci-bazel.sh --host_jvm_args=-Xmx10g test --config=remote_$EXECUTOR_ARCH --config=executors_only
   - <<: *bazel
     name: Bazel (Linux, arm64 executors)
     env:
