@@ -38,6 +38,24 @@ platform(
     ]
 ]
 
+# The prebuilt LLVM toolchain has no PowerPC backend, so build the compiler
+# from source.
+[
+    platform(
+        name = "ci_%s_musl" % cpu,
+        flags = [
+            "--@llvm//toolchain:bootstrap_stage=stage1_from_source",
+            "--run_under=//bazel:qemu-" + qemu,
+        ],
+        parents = ["@rules_rs//rs/platforms:%s-unknown-linux-musl" % cpu],
+        visibility = ["//visibility:public"],
+    )
+    for cpu, qemu in [
+        ("powerpc64", "ppc64"),
+        ("powerpc64le", "ppc64le"),
+    ]
+]
+
 platform(
     name = "ci_riscv64_musl",
     flags = ["--run_under=//bazel:qemu-riscv64"],

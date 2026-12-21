@@ -144,6 +144,10 @@ unused_results = "warn"
 # Sanitized BTF names can end mid-word before their hash suffix.
 extend-ignore-re = ['b"[A-Za-z0-9_]+_[0-9a-f]{16}"']
 
+[workspace.metadata.typos.files]
+# Patches carry other projects' text.
+extend-exclude = ["*.patch"]
+
 [profile.release]
 debug = true
 

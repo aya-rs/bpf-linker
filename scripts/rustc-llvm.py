@@ -265,9 +265,8 @@ def select_llvm(text: str, source: Source) -> str:
         ),
         (
             (
-                r'^    patches = (?:\[\]|'
-                r'\["@llvm//[^\n]+"\]|\[\n'
-                r'(?:        "@llvm//[^\n]+",\n)+    \]),$'
+                r'^    patches = (?:\[\]|\[[^\n]+\]|\[\n'
+                r'(?:        [^\n]+\n)+    \]),$'
             ),
             f"    patches = [\n{patches}\n    ],",
             "LLVM patches",

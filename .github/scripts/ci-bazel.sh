@@ -9,9 +9,13 @@ for arg in "$@"; do
       exec bazel "$@" --ignore_dev_dependency --lockfile_mode=off //:bpf-linker
       ;;
     test)
-      # Static musl tests run on glibc workers, with RISC-V using QEMU.
+      # Static musl tests run on glibc workers, with other architectures using
+      # QEMU.
       # The default test toolchain requires matching platform constraints.
-      exec bazel "$@" --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false //...
+      # CI builds once, so skip the incremental state that would otherwise
+      # need more than a 4 GB heap to analyze the source-built compilers.
+      exec bazel "$@" --notrack_incremental_state \
+        --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false //...
       ;;
   esac
 done
