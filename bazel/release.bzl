@@ -43,6 +43,15 @@ release_linux_filegroup, _release_linux_filegroup_internal = _release_filegroup(
     {"fission": ["opt"]},
 )
 
+# The prebuilt LLVM toolchain has no PowerPC backend, so build the compiler
+# from source.
+_POWERPC_SETTINGS = {Label("@llvm//toolchain:bootstrap_stage"): "stage1_from_source"}
+
+release_linux_powerpc_filegroup, _release_linux_powerpc_filegroup_internal = _release_filegroup(
+    ["thin_lto"],
+    {"fission": ["opt"]} | _POWERPC_SETTINGS,
+)
+
 # https://bazel.build/reference/command-line-reference#flag--apple_generate_dsym
 release_macos_filegroup, _release_macos_filegroup_internal = _release_filegroup(
     ["thin_lto"],
@@ -59,6 +68,11 @@ release_windows_filegroup, _release_windows_filegroup_internal = _release_filegr
 # Linkers using an older LLVM need native objects, not newer bitcode, so LLVM
 # archives for Cargo builds skip ThinLTO.
 release_llvm_archive_filegroup, _release_llvm_archive_filegroup_internal = _release_filegroup([])
+
+release_llvm_archive_powerpc_filegroup, _release_llvm_archive_powerpc_filegroup_internal = _release_filegroup(
+    [],
+    _POWERPC_SETTINGS,
+)
 
 def bpf_linker_release(name, binary):
     """Archives the binary and debug information as separate zstd archives.

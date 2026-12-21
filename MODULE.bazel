@@ -24,6 +24,29 @@ bazel_dep(name = "tar.bzl", version = "0.10.9")
 bazel_dep(name = "toml2json", version = "0.0.29")
 bazel_dep(name = "with_cfg.bzl", version = "1.1.0")
 
+# Add powerpc64 and powerpc64le musl support.
+# TODO: Drop these overrides once releases include
+# https://github.com/hermeticbuild/hermetic-llvm/pull/1100,
+# https://github.com/hermeticbuild/rules_qemu/pull/14 and
+# https://github.com/hermeticbuild/rules_rs/pull/439.
+git_override(
+    module_name = "llvm",
+    commit = "2e0712d9570a0304042af08397822a7bd932c1f5",
+    remote = "https://github.com/tamird/hermetic-llvm.git",
+)
+
+git_override(
+    module_name = "rules_qemu",
+    commit = "8d6fbacf3af796e34ddb3c98d531224ec87f7b10",
+    remote = "https://github.com/tamird/rules_qemu.git",
+)
+
+git_override(
+    module_name = "rules_rs",
+    commit = "e4cfdcd751694e093b4e616538cf1361d8135d27",
+    remote = "https://github.com/tamird/rules_rs.git",
+)
+
 qemu = use_extension(
     "@rules_qemu//qemu/extension:qemu.bzl",
     "qemu",
@@ -59,6 +82,7 @@ rules_python_config.explicit_init_py(default = True)
 llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
 llvm.configure(targets = [
     "BPF",
+    "PowerPC",
     "RISCV",
 ])
 
@@ -68,9 +92,23 @@ llvm.version(llvm_version = "23.1.8")
 llvm.from_archive(
     integrity = "sha256-nsVqFPIISiS2hGdijoNjfhNnXBW7Z/qW+NvdKUpBt+A=",
     patch_args = ["-p1"],
+    # A subset of hermetic-llvm's LLVM 23 source patches: the multicall
+    # patches add the tools the bootstrap compiler builds, and the
+    # dwarflinker and acceltable patches make dsymutil deterministic.
     patches = [
+        "@llvm//3rd_party/llvm-project/23.x/patches:dwarflinker-inlined-function-statics.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:dwarflinker-str-offsets-recloned-unit.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:acceltable-colliding-hash-order.patch",
         "@llvm//3rd_party/llvm-project/x.x/patches:llvm-http-windows-gnu.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-link-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-profdata-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clang-format-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clang-tidy-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clangd-multicall.patch",
         "@llvm//3rd_party/llvm-project/x.x/patches:llvm-extra.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-cov-multicall.patch",
+        # llvm-dwp packages the powerpc64 release's debug information.
+        "//bazel:llvm_dwp_big_endian.patch",
     ],
     strip_prefix = "llvm-project-92e03afdfa564c44fe05fac9cc43180df9a9859d",
     urls = ["https://github.com/rust-lang/llvm-project/archive/92e03afdfa564c44fe05fac9cc43180df9a9859d.tar.gz"],
@@ -88,6 +126,9 @@ toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "too
 toolchains.toolchain(
     name = "stable_rust_toolchains",
     edition = "2024",
+    # TODO: Use rust-redist once it ships powerpc64-unknown-linux-musl; see
+    # https://github.com/hermeticbuild/rust-redist/pull/1.
+    use_rust_redist = False,
     version = "1.100.1",
 )
 toolchains.toolchain(
@@ -126,6 +167,8 @@ crate.from_cargo(
         "aarch64-unknown-linux-musl",
         "bpfeb-unknown-none",
         "bpfel-unknown-none",
+        "powerpc64-unknown-linux-musl",
+        "powerpc64le-unknown-linux-musl",
         "riscv64gc-unknown-linux-musl",
         "x86_64-apple-darwin",
         "x86_64-pc-windows-gnullvm",
@@ -156,3 +199,9 @@ register_toolchains(
 )
 
 register_toolchains("@qemu_user_toolchains//:all")
+
+# The PowerPC targets build the compiler from source; see //platforms.
+register_toolchains(
+    "@llvm//toolchain/bootstrap:all",
+    dev_dependency = True,
+)
