@@ -427,7 +427,7 @@ jobs:
 
       - name: Report disk usage
         if: ${{ always() }}
-        uses: $/.github/actions/report-disk-usage
+        uses: ./bpf-linker/.github/actions/report-disk-usage
 
   # Releases need write access to upload archives, and job permissions
   # cannot depend on the event, so two jobs share these steps. Every run
