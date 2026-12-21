@@ -24,6 +24,33 @@ bazel_dep(name = "tar.bzl", version = "0.10.9")
 bazel_dep(name = "toml2json", version = "0.0.29")
 bazel_dep(name = "with_cfg.bzl", version = "1.1.0")
 
+# Add powerpc64 and powerpc64le musl support.
+# TODO: Drop this override once a release includes
+# https://github.com/hermeticbuild/hermetic-llvm/pull/1100.
+git_override(
+    module_name = "llvm",
+    commit = "626bfec9199861cc16e84c97b0e04c08911f1951",
+    remote = "https://github.com/tamird/hermetic-llvm.git",
+)
+
+# Run big-endian powerpc64 binaries with qemu-ppc64.
+# TODO: Drop this override once a release includes
+# https://github.com/hermeticbuild/rules_qemu/pull/14.
+git_override(
+    module_name = "rules_qemu",
+    commit = "8d6fbacf3af796e34ddb3c98d531224ec87f7b10",
+    remote = "https://github.com/tamird/rules_qemu.git",
+)
+
+# Support powerpc64-unknown-linux-musl.
+# TODO: Drop this override once a release includes
+# https://github.com/hermeticbuild/rules_rs/pull/439.
+git_override(
+    module_name = "rules_rs",
+    commit = "e4cfdcd751694e093b4e616538cf1361d8135d27",
+    remote = "https://github.com/tamird/rules_rs.git",
+)
+
 qemu = use_extension(
     "@rules_qemu//qemu/extension:qemu.bzl",
     "qemu",
@@ -59,6 +86,7 @@ rules_python_config.explicit_init_py(default = True)
 llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
 llvm.configure(targets = [
     "BPF",
+    "PowerPC",
     "RISCV",
 ])
 
@@ -68,9 +96,46 @@ llvm.version(llvm_version = "23.1.8")
 llvm.from_archive(
     integrity = "sha256-nsVqFPIISiS2hGdijoNjfhNnXBW7Z/qW+NvdKUpBt+A=",
     patch_args = ["-p1"],
+    # hermetic-llvm's LLVM 23 source patches, in its order, except:
+    # - llvm-macho-arm64e-x1, whose backport this fork already contains.
+    # - llvm-bazel-libxml2, whose libxml2 needs glibc 2.25's getentropy;
+    #   //platforms:ci_*_gnu build against glibc 2.17.
     patches = [
+        "@llvm//3rd_party/llvm-project/23.x/patches:llvm-support-private-headers.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:llvm-macho-thinlto-guid.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:dwarflinker-inlined-function-statics.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:dwarflinker-str-offsets-recloned-unit.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:acceltable-colliding-hash-order.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:llvm-dwp-big-endian.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clang-bazel-static-windows.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:libcxx-vcruntime-nothrow.patch",
+        "@llvm//3rd_party/llvm-project/22.x/patches:lld-coff-thinlto-lazy-index.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:lld-coff-lto-weak-alias-prevailing.patch",
         "@llvm//3rd_party/llvm-project/x.x/patches:llvm-http-windows-gnu.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-bazel-blake3-windows-clang-cl.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-bazel-windows-arm64-config.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-link-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-profdata-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clang-format-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clang-tidy-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clangd-multicall.patch",
+        "@llvm//3rd_party/llvm-project/22.x/patches:bundle_resources_no_python.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:no_rules_python.patch",
+        "@llvm//3rd_party/llvm-project/23.x/patches:instrumentor-template.patch",
         "@llvm//3rd_party/llvm-project/x.x/patches:llvm-extra.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-cov-multicall.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:thinlto-roundtrip-before-codegen.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-mimalloc.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-musl-stack-size.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clang-prepend-arg-reexec.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:no_frontend_builtin_headers.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-driver-best-tool-match.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:compiler-rt-symbolizer_skip_cxa_atexit.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:lit_test_stub.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:lld-macho-thinlto-obj-path.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-bazel-msvc-trapping-math.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:clang-modules-codegen-exclude-from-explicit-instantiation.patch",
+        "@llvm//3rd_party/llvm-project/x.x/patches:llvm-enable-threads-flag.patch",
     ],
     strip_prefix = "llvm-project-92e03afdfa564c44fe05fac9cc43180df9a9859d",
     urls = ["https://github.com/rust-lang/llvm-project/archive/92e03afdfa564c44fe05fac9cc43180df9a9859d.tar.gz"],
@@ -88,6 +153,9 @@ toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "too
 toolchains.toolchain(
     name = "stable_rust_toolchains",
     edition = "2024",
+    # TODO: Use rust-redist once it ships powerpc64-unknown-linux-musl; see
+    # https://github.com/hermeticbuild/rust-redist/pull/1.
+    use_rust_redist = False,
     version = "1.100.1",
 )
 toolchains.toolchain(
@@ -126,6 +194,8 @@ crate.from_cargo(
         "aarch64-unknown-linux-musl",
         "bpfeb-unknown-none",
         "bpfel-unknown-none",
+        "powerpc64-unknown-linux-musl",
+        "powerpc64le-unknown-linux-musl",
         "riscv64gc-unknown-linux-musl",
         "x86_64-apple-darwin",
         "x86_64-pc-windows-gnullvm",
@@ -156,3 +226,10 @@ register_toolchains(
 )
 
 register_toolchains("@qemu_user_toolchains//:all")
+
+# This repository's .bazelrc builds the compiler from source. Downstream
+# modules keep hermetic-llvm's prebuilt toolchain.
+register_toolchains(
+    "@llvm//toolchain/bootstrap:all",
+    dev_dependency = True,
+)

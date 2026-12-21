@@ -68,8 +68,11 @@ COMPATIBILITY_SOURCES = {
         patches=(
             "@llvm//3rd_party/llvm-project/21.x/patches:llvm-bazel9.patch",
             "@llvm//3rd_party/llvm-project/21.x/patches:windows_link_and_genrule.patch",
+            "@llvm//3rd_party/llvm-project/21.x/patches:llvm-link-multicall.patch",
             "@llvm//3rd_party/llvm-project/21.x/patches:llvm-bazel-blake3-windows-gnu.patch",
             "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-extra.patch",
+            "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-cov-multicall.patch",
+            "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-readtapi-multicall.patch",
             "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-abi-breaking-checks.patch",
         ),
     ),
@@ -79,9 +82,16 @@ COMPATIBILITY_SOURCES = {
         version="22.1.8",
         integrity="sha256-J/MaZjkCPZDNdUwd5C2PnXfMDD3v83iW+IwTRsbD85Y=",
         patches=(
+            "@llvm//3rd_party/llvm-project/22.x/patches:llvm-link-multicall.patch",
+            "@llvm//3rd_party/llvm-project/22.x/patches:llvm-profdata-multicall.patch",
+            "@llvm//3rd_party/llvm-project/22.x/patches:clang-format-multicall.patch",
+            "@llvm//3rd_party/llvm-project/22.x/patches:clang-tidy-multicall.patch",
+            "@llvm//3rd_party/llvm-project/22.x/patches:clangd-multicall.patch",
             "@llvm//3rd_party/llvm-project/22.x/patches:windows_link_and_genrule.patch",
             "@llvm//3rd_party/llvm-project/22.x/patches:llvm-bazel-blake3-windows-gnu.patch",
             "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-extra.patch",
+            "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-cov-multicall.patch",
+            "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-readtapi-multicall.patch",
             "@llvm//3rd_party/llvm-project/before23.x/patches:llvm-abi-breaking-checks.patch",
         ),
     ),
@@ -265,9 +275,8 @@ def select_llvm(text: str, source: Source) -> str:
         ),
         (
             (
-                r'^    patches = (?:\[\]|'
-                r'\["@llvm//[^\n]+"\]|\[\n'
-                r'(?:        "@llvm//[^\n]+",\n)+    \]),$'
+                r'^    patches = (?:\[\]|\[[^\n]+\]|\[\n'
+                r'(?:        [^\n]+\n)+    \]),$'
             ),
             f"    patches = [\n{patches}\n    ],",
             "LLVM patches",
