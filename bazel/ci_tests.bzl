@@ -34,6 +34,14 @@ def _ci_tests_impl(name, visibility, children):
             continue
         platforms = dict(native_musl)
         if kind == "rust_test":
+            platforms["powerpc64-musl"] = struct(
+                platform = "//platforms:ci_powerpc64_musl",
+                compatible_with = remote_only,
+            )
+            platforms["powerpc64le-musl"] = struct(
+                platform = "//platforms:ci_powerpc64le_musl",
+                compatible_with = remote_only,
+            )
             platforms["riscv64-musl"] = struct(
                 platform = "//platforms:ci_riscv64_musl",
                 compatible_with = remote_only,
