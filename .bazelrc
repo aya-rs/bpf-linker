@@ -28,6 +28,11 @@ common:windows --host_platform=//platforms:local_windows_msvc
 
 common --@llvm-project//llvm:enable_abi_breaking_checks
 
+# Compile with a compiler built from this repository's LLVM source; the
+# prebuilt LLVM toolchain only builds that compiler. The prebuilt toolchain has
+# no PowerPC backend.
+common --@llvm//toolchain:bootstrap_stage=stage1_from_source
+
 # Default opt flags undef NDEBUG, force it on so release builds have assertions.
 common --copt=-DNDEBUG
 

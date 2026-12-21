@@ -5,6 +5,7 @@ load(":qemu_runner.bzl", "qemu_runner")
 
 exports_files([
     "defs.bzl",
+    "llvm_dwp_big_endian.patch",
     "release.bzl",
 ])
 
@@ -21,12 +22,19 @@ config_setting(
     visibility = ["//:__subpackages__"],
 )
 
-qemu_runner(
-    name = "qemu-riscv64",
-    target_compatible_with = ["@platforms//os:linux"],
-    target_platform = "@rules_rs//rs/platforms:riscv64gc-unknown-linux-musl",
-    visibility = ["//visibility:public"],
-)
+[
+    qemu_runner(
+        name = "qemu-" + qemu,
+        target_compatible_with = ["@platforms//os:linux"],
+        target_platform = "@rules_rs//rs/platforms:" + triple,
+        visibility = ["//visibility:public"],
+    )
+    for qemu, triple in [
+        ("ppc64", "powerpc64-unknown-linux-musl"),
+        ("ppc64le", "powerpc64le-unknown-linux-musl"),
+        ("riscv64", "riscv64gc-unknown-linux-musl"),
+    ]
+]
 
 ci_tests(
     name = "ci",
