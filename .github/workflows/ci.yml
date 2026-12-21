@@ -141,9 +141,12 @@ jobs:
           --build_metadata=COMMIT_STATUS_LABEL="Check production targets (${{ matrix.os }})"
 
       - name: Test
-        # The default JVM heap is under 2 GB on 7 GB macOS runners.
+        # The default JVM heap is under 2 GB on 7 GB macOS runners. These
+        # runners are discarded after one build, so skip the incremental state
+        # that would need more than a 4 GB heap.
         run: >-
           bash .github/scripts/ci-bazel.sh --host_jvm_args=-Xmx4g test --config=ci
+          --notrack_incremental_state
           --build_metadata=COMMIT_STATUS_LABEL="Test (${{ matrix.os }})"
           //:release-archives
 

@@ -38,6 +38,19 @@ platform(
     ]
 ]
 
+[
+    platform(
+        name = "ci_%s_musl" % cpu,
+        flags = ["--run_under=//bazel:qemu-" + qemu],
+        parents = ["@rules_rs//rs/platforms:%s-unknown-linux-musl" % cpu],
+        visibility = ["//visibility:public"],
+    )
+    for cpu, qemu in [
+        ("powerpc64", "ppc64"),
+        ("powerpc64le", "ppc64le"),
+    ]
+]
+
 platform(
     name = "ci_riscv64_musl",
     flags = ["--run_under=//bazel:qemu-riscv64"],
