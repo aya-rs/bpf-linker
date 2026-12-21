@@ -5,6 +5,8 @@ load(":qemu_runner.bzl", "qemu_runner")
 
 exports_files([
     "defs.bzl",
+    "llvm_bootstrap_tools.patch",
+    "llvm_dwp_big_endian.patch",
     "release.bzl",
 ])
 
@@ -20,6 +22,19 @@ config_setting(
     flag_values = {":remote_fixtures": "True"},
     visibility = ["//:__subpackages__"],
 )
+
+[
+    qemu_runner(
+        name = "qemu-" + qemu,
+        target_compatible_with = ["@platforms//os:linux"],
+        target_platform = "@rules_rs//rs/platforms:%s-unknown-linux-musl" % cpu,
+        visibility = ["//visibility:public"],
+    )
+    for cpu, qemu in [
+        ("powerpc64", "ppc64"),
+        ("powerpc64le", "ppc64le"),
+    ]
+]
 
 qemu_runner(
     name = "qemu-riscv64",

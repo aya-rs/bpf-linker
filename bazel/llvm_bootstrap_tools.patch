@@ -1,0 +1,49 @@
+diff --git a/toolchain/bootstrap/transition_settings.bzl b/toolchain/bootstrap/transition_settings.bzl
+index 90c6005c..def3a66f 100644
+--- a/toolchain/bootstrap/transition_settings.bzl
++++ b/toolchain/bootstrap/transition_settings.bzl
+@@ -2,40 +2,33 @@
+ 
+ load("@llvm_version//:version.bzl", "LLVM_VERSION_MAJOR")
+ 
+-# Enable the same set of tools we provide with prebuilts.
+-LLVM_TOOLS = ([
+-    "clang-format",
+-    "clang-tidy",
+-    "clangd",
+-] if int(LLVM_VERSION_MAJOR) >= 22 else []) + [
++# bpf-linker's LLVM source omits the multicall patches for clang-format,
++# clang-tidy, clangd, llvm-cov, llvm-link and llvm-profdata.
++LLVM_TOOLS = [
+     "clang",
+     "clang-scan-deps",
+     "dsymutil",
+     "lld",
+     "llvm-ar",
+     "llvm-cgdata",
+-    "llvm-cov",
+     "llvm-cxxfilt",
+     "llvm-debuginfod-find",
+     "llvm-dwp",
+     "llvm-gsymutil",
+     "llvm-ifs",
+     "llvm-libtool-darwin",
+-    "llvm-link",
+     "llvm-lipo",
+     "llvm-ml",
+     "llvm-mt",
+     "llvm-nm",
+     "llvm-objcopy",
+     "llvm-objdump",
+-    "llvm-profdata",
+     "llvm-rc",
+     "llvm-readobj",
+-    "llvm-readtapi",
+     "llvm-size",
+     "llvm-symbolizer",
+     "sancov",
+-]
++] + (["llvm-readtapi"] if int(LLVM_VERSION_MAJOR) >= 23 else [])
+ 
+ SANITIZER_FLAGS = [
+     "//config:ubsan",
