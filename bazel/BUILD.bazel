@@ -21,12 +21,19 @@ config_setting(
     visibility = ["//:__subpackages__"],
 )
 
-qemu_runner(
-    name = "qemu-riscv64",
-    target_compatible_with = ["@platforms//os:linux"],
-    target_platform = "@rules_rs//rs/platforms:riscv64gc-unknown-linux-musl",
-    visibility = ["//visibility:public"],
-)
+[
+    qemu_runner(
+        name = "qemu-" + qemu,
+        target_compatible_with = ["@platforms//os:linux"],
+        target_platform = "@rules_rs//rs/platforms:%s-unknown-linux-musl" % cpu,
+        visibility = ["//visibility:public"],
+    )
+    for cpu, qemu in [
+        ("powerpc64", "ppc64"),
+        ("powerpc64le", "ppc64le"),
+        ("riscv64gc", "riscv64"),
+    ]
+]
 
 ci_tests(
     name = "ci",

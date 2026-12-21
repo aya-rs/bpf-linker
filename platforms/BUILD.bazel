@@ -38,12 +38,19 @@ platform(
     ]
 ]
 
-platform(
-    name = "ci_riscv64_musl",
-    flags = ["--run_under=//bazel:qemu-riscv64"],
-    parents = ["@rules_rs//rs/platforms:riscv64gc-unknown-linux-musl"],
-    visibility = ["//visibility:public"],
-)
+[
+    platform(
+        name = "ci_%s_musl" % cpu,
+        flags = ["--run_under=//bazel:qemu-" + qemu],
+        parents = ["@rules_rs//rs/platforms:%s-unknown-linux-musl" % rust_cpu],
+        visibility = ["//visibility:public"],
+    )
+    for cpu, rust_cpu, qemu in [
+        ("powerpc64", "powerpc64", "ppc64"),
+        ("powerpc64le", "powerpc64le", "ppc64le"),
+        ("riscv64", "riscv64gc", "riscv64"),
+    ]
+]
 
 ci_tests(
     name = "ci",
