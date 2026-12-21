@@ -12,7 +12,9 @@ load(
     "bpf_linker_release",
     "release_archive_for_platform",
     "release_linux_filegroup",
+    "release_linux_powerpc_filegroup",
     "release_llvm_archive_filegroup",
+    "release_llvm_archive_powerpc_filegroup",
     "release_macos_filegroup",
     "release_windows_filegroup",
 )
@@ -109,25 +111,27 @@ llvm_archive(
     shared = ":LLVM",
 )
 
-LLVM_ARCHIVE_TARGETS = [
-    "aarch64-apple-darwin",
-    "x86_64-apple-darwin",
-    "aarch64-unknown-linux-gnu",
-    "aarch64-unknown-linux-musl",
-    "riscv64gc-unknown-linux-musl",
-    "x86_64-unknown-linux-gnu",
-    "x86_64-unknown-linux-musl",
-]
+LLVM_ARCHIVE_TARGETS = {
+    "aarch64-apple-darwin": release_llvm_archive_filegroup,
+    "x86_64-apple-darwin": release_llvm_archive_filegroup,
+    "aarch64-unknown-linux-gnu": release_llvm_archive_filegroup,
+    "aarch64-unknown-linux-musl": release_llvm_archive_filegroup,
+    "powerpc64-unknown-linux-musl": release_llvm_archive_powerpc_filegroup,
+    "powerpc64le-unknown-linux-musl": release_llvm_archive_powerpc_filegroup,
+    "riscv64gc-unknown-linux-musl": release_llvm_archive_filegroup,
+    "x86_64-unknown-linux-gnu": release_llvm_archive_filegroup,
+    "x86_64-unknown-linux-musl": release_llvm_archive_filegroup,
+}
 
 [
     release_archive_for_platform(
         name = "llvm-archive-" + target,
         testonly = True,
         archive = ":llvm-archive-base",
-        release_filegroup = release_llvm_archive_filegroup,
+        release_filegroup = release_filegroup,
         target_platform = "@rules_rs//rs/platforms:" + target,
     )
-    for target in LLVM_ARCHIVE_TARGETS
+    for target, release_filegroup in LLVM_ARCHIVE_TARGETS.items()
 ]
 
 # The archive for the platform Bazel targets, the host by default.
@@ -205,6 +209,8 @@ RELEASE_TARGETS = {
     "aarch64-apple-darwin": release_macos_filegroup,
     "aarch64-pc-windows-gnullvm": release_windows_filegroup,
     "aarch64-unknown-linux-musl": release_linux_filegroup,
+    "powerpc64-unknown-linux-musl": release_linux_powerpc_filegroup,
+    "powerpc64le-unknown-linux-musl": release_linux_powerpc_filegroup,
     "riscv64gc-unknown-linux-musl": release_linux_filegroup,
     "x86_64-apple-darwin": release_macos_filegroup,
     "x86_64-pc-windows-gnullvm": release_windows_filegroup,

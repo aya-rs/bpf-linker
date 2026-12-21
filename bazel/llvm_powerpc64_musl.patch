@@ -1,0 +1,352 @@
+diff --git a/3rd_party/libc/musl/musl.BUILD.bazel b/3rd_party/libc/musl/musl.BUILD.bazel
+index 48466b7..0f853df 100644
+--- a/3rd_party/libc/musl/musl.BUILD.bazel
++++ b/3rd_party/libc/musl/musl.BUILD.bazel
+@@ -10,6 +10,7 @@ MUSL_SUPPORTED_ARCHS = [
+     "riscv64",
+     "s390x",
+     "arm",
++    "powerpc64",
+ ]
+ 
+ # Exposed for e2e tests that compare Starlark header generation against musl's sed scripts.
+@@ -106,6 +107,8 @@ alias(
+         "@platforms//cpu:riscv64": ":musl_internal_headers_riscv64",
+         "@platforms//cpu:s390x": ":musl_internal_headers_s390x",
+         "@platforms//cpu:armv7": ":musl_internal_headers_arm",
++        "@platforms//cpu:ppc": ":musl_internal_headers_powerpc64",
++        "@platforms//cpu:ppc64le": ":musl_internal_headers_powerpc64",
+     }),
+     visibility = ["//visibility:public"],
+ )
+@@ -253,6 +256,8 @@ alias(
+         "@platforms//cpu:riscv64": ":musl_libc_headers_riscv64",
+         "@platforms//cpu:s390x": ":musl_libc_headers_s390x",
+         "@platforms//cpu:armv7": ":musl_libc_headers_arm",
++        "@platforms//cpu:ppc": ":musl_libc_headers_powerpc64",
++        "@platforms//cpu:ppc64le": ":musl_libc_headers_powerpc64",
+     }),
+     visibility = ["//visibility:public"],
+ )
+@@ -265,6 +270,8 @@ alias(
+         "@platforms//cpu:riscv64": ":musl_libc_headers_riscv64_for_musl",
+         "@platforms//cpu:s390x": ":musl_libc_headers_s390x_for_musl",
+         "@platforms//cpu:armv7": ":musl_libc_headers_arm_for_musl",
++        "@platforms//cpu:ppc": ":musl_libc_headers_powerpc64_for_musl",
++        "@platforms//cpu:ppc64le": ":musl_libc_headers_powerpc64_for_musl",
+     }),
+     visibility = ["//visibility:public"],
+ )
+@@ -277,6 +284,8 @@ alias(
+         "@platforms//cpu:riscv64": ":headers_riscv64_include_directory",
+         "@platforms//cpu:s390x": ":headers_s390x_include_directory",
+         "@platforms//cpu:armv7": ":headers_arm_include_directory",
++        "@platforms//cpu:ppc": ":headers_powerpc64_include_directory",
++        "@platforms//cpu:ppc64le": ":headers_powerpc64_include_directory",
+     }),
+     visibility = ["//visibility:public"],
+ )
+diff --git a/3rd_party/llvm-project/x.x/compiler-rt/compiler-rt.BUILD.bazel b/3rd_party/llvm-project/x.x/compiler-rt/compiler-rt.BUILD.bazel
+index fe094bd..2a22681 100644
+--- a/3rd_party/llvm-project/x.x/compiler-rt/compiler-rt.BUILD.bazel
++++ b/3rd_party/llvm-project/x.x/compiler-rt/compiler-rt.BUILD.bazel
+@@ -579,6 +579,26 @@ CF_PROTECTION_COPTS = select({
+     "//conditions:default": [],
+ })
+ 
++filter_builtin_sources(
++    name = "builtins_powerpc64_sources",
++    srcs = [
++        ":builtins_generic_srcs",
++        "lib/builtins/ppc/divtc3.c",
++        "lib/builtins/ppc/fixtfdi.c",
++        "lib/builtins/ppc/fixtfti.c",
++        "lib/builtins/ppc/fixunstfdi.c",
++        "lib/builtins/ppc/fixunstfti.c",
++        "lib/builtins/ppc/floatditf.c",
++        "lib/builtins/ppc/floattitf.c",
++        "lib/builtins/ppc/floatunditf.c",
++        "lib/builtins/ppc/gcc_qadd.c",
++        "lib/builtins/ppc/gcc_qdiv.c",
++        "lib/builtins/ppc/gcc_qmul.c",
++        "lib/builtins/ppc/gcc_qsub.c",
++        "lib/builtins/ppc/multc3.c",
++    ],
++)
++
+ cc_library(
+     name = "builtins",
+     srcs = select(
+@@ -588,6 +608,8 @@ cc_library(
+             "@platforms//cpu:riscv64": [":builtins_riscv64_sources"],
+             "@platforms//cpu:s390x": [":builtins_s390x_sources"],
+             "@platforms//cpu:armv7": [":builtins_armv7_sources"],
++            "@platforms//cpu:ppc": [":builtins_powerpc64_sources"],
++            "@platforms//cpu:ppc64le": [":builtins_powerpc64_sources"],
+             "@platforms//cpu:wasm32": [":builtins_wasm32_sources"],
+             "@platforms//cpu:wasm64": [":builtins_wasm64_sources"],
+         },
+@@ -615,6 +637,12 @@ cc_library(
+         "@platforms//cpu:armv7": [
+             "lib/builtins/arm/sync-ops.h",
+         ],
++        "@platforms//cpu:ppc": [
++            "lib/builtins/ppc/DD.h",
++        ],
++        "@platforms//cpu:ppc64le": [
++            "lib/builtins/ppc/DD.h",
++        ],
+         "@platforms//cpu:riscv64": [
+             "lib/builtins/cpu_model/riscv.h",
+         ] if int(LLVM_VERSION_MAJOR) >= 23 else [],
+diff --git a/extensions/toolchain.bzl b/extensions/toolchain.bzl
+index 70319ae..5ba473e 100644
+--- a/extensions/toolchain.bzl
++++ b/extensions/toolchain.bzl
+@@ -112,6 +112,8 @@ _target_platform_tag = tag_class(
+                 "riscv64",
+                 "s390x",
+                 "armv7",
++                "ppc",
++                "ppc64le",
+                 "bpfeb",
+                 "bpfel",
+                 "wasm32",
+diff --git a/kernel/extension/kernel_headers.bzl b/kernel/extension/kernel_headers.bzl
+index 7ce18d1..f6f8c8a 100644
+--- a/kernel/extension/kernel_headers.bzl
++++ b/kernel/extension/kernel_headers.bzl
+@@ -25,7 +25,7 @@ _SUPPORTED_ARCHS = [
+     # "m68k",
+     # "mips",
+     # "openrisc",
+-    # "powerpc",
++    "powerpc",
+     "riscv",
+     "s390",
+     # "sh",
+diff --git a/kernel/extension/kernel_helpers.bzl b/kernel/extension/kernel_helpers.bzl
+index 4677688..098b606 100644
+--- a/kernel/extension/kernel_helpers.bzl
++++ b/kernel/extension/kernel_helpers.bzl
+@@ -17,5 +17,7 @@ def arch_to_kernel_arch(arch):
+         return "s390"
+     elif arch == "armv7":
+         return "arm"
++    elif arch in ["ppc", "ppc64le"]:
++        return "powerpc"
+     else:
+         return arch
+diff --git a/kernel/extension/make_select_kernel_headers_repository_target.bzl b/kernel/extension/make_select_kernel_headers_repository_target.bzl
+index 0738dae..962049d 100644
+--- a/kernel/extension/make_select_kernel_headers_repository_target.bzl
++++ b/kernel/extension/make_select_kernel_headers_repository_target.bzl
+@@ -6,7 +6,7 @@ load(
+ )
+ load("//constraints/kernel/linux:linux_kernel_versions.bzl", "LINUX_KERNEL_VERSIONS")
+ load("//constraints/libc:libc_versions.bzl", "LIBCS")
+-load("//platforms:common.bzl", "LIBC_SUPPORTED_TARGETS")
++load("//platforms:common.bzl", "LIBC_SUPPORTED_TARGETS", "MUSL_ONLY_TARGETS")
+ load(":kernel_helpers.bzl", "arch_to_kernel_arch")
+ load(":libc_kernel_versions.bzl", "LIBC_KERNEL_VERSIONS")
+ 
+@@ -32,12 +32,16 @@ def _make_select_kernel_headers_repository_target_for_linux_kernel(kernel_versio
+     """Select the right kernel headers repository based on the target architecture."""
+     selection = {}
+     full_kernel_version = _linux_kernel_headers_version(kernel_version)
+-    for (target_os, target_arch) in LIBC_SUPPORTED_TARGETS:
++    for (target_os, target_arch) in LIBC_SUPPORTED_TARGETS + MUSL_ONLY_TARGETS:
+         if not _kernel_headers_available(target_arch, full_kernel_version):
+             continue
+         apparent_target = _kernel_headers_repository_target(target_arch, full_kernel_version, bazel_target)
+         selection["@llvm//platforms/config:{}_{}".format(target_os, target_arch)] = apparent_target
+ 
++    for (target_os, target_arch) in MUSL_ONLY_TARGETS:
++        kernel_version = LIBC_KERNEL_VERSIONS["musl"]
++        selection["@llvm//platforms/config:{}_{}_musl".format(target_os, target_arch)] = _kernel_headers_repository_target(target_arch, kernel_version, bazel_target)
++
+     return select(selection)
+ 
+ def _declare_libc_kernel_headers_aliases(name, bazel_target):
+@@ -62,6 +66,10 @@ def _declare_libc_kernel_headers_aliases(name, bazel_target):
+         )
+         targets["@llvm//platforms/config:{}_{}".format(target_os, target_arch)] = target_name
+ 
++    for (target_os, target_arch) in MUSL_ONLY_TARGETS:
++        kernel_version = LIBC_KERNEL_VERSIONS["musl"]
++        targets["@llvm//platforms/config:{}_{}_musl".format(target_os, target_arch)] = _kernel_headers_repository_target(target_arch, kernel_version, bazel_target)
++
+     native.alias(
+         name = name,
+         actual = select(targets),
+diff --git a/platforms/common.bzl b/platforms/common.bzl
+index 3858e8a..756a749 100644
+--- a/platforms/common.bzl
++++ b/platforms/common.bzl
+@@ -4,6 +4,8 @@ ARCH_ALIASES = {
+     "riscv64": [],
+     "s390x": [],
+     "armv7": [],
++    "ppc": [],
++    "ppc64le": [],
+ }
+ 
+ SUPPORTED_TARGETS = [
+@@ -14,6 +16,8 @@ SUPPORTED_TARGETS = [
+     ("linux", "riscv64"),
+     ("linux", "s390x"),
+     ("linux", "armv7"),
++    ("linux", "ppc"),
++    ("linux", "ppc64le"),
+     ("windows", "x86_64"),
+     ("windows", "aarch64"),
+     ("uefi", "x86_64"),
+@@ -52,3 +56,8 @@ LIBC_SUPPORTED_TARGETS = [
+     ("linux", "s390x"),
+     ("linux", "armv7"),
+ ]
++
++MUSL_ONLY_TARGETS = [
++    ("linux", "ppc"),
++    ("linux", "ppc64le"),
++]
+diff --git a/platforms/config/declare_config_settings.bzl b/platforms/config/declare_config_settings.bzl
+index 821a761..5c77031 100644
+--- a/platforms/config/declare_config_settings.bzl
++++ b/platforms/config/declare_config_settings.bzl
+@@ -2,7 +2,7 @@ load("@bazel_skylib//lib:selects.bzl", "selects")
+ load("//constraints/libc:libc_versions.bzl", "GLIBCS", "LIBCS")
+ load("//constraints/wasi:variants.bzl", "WASI_TARGET_TRIPLES")
+ load("//constraints/windows/abi:abis.bzl", "WINDOWS_ABIS", "WINDOWS_MINGW_COMPATIBLE_ABIS")
+-load("//platforms:common.bzl", "LIBC_SUPPORTED_TARGETS", "SUPPORTED_TARGETS", "WINDOWS_TARGETS")
++load("//platforms:common.bzl", "LIBC_SUPPORTED_TARGETS", "MUSL_ONLY_TARGETS", "SUPPORTED_TARGETS", "WINDOWS_TARGETS")
+ load("//toolchain:bootstrap_stages.bzl", "BOOTSTRAP_STAGES")
+ 
+ def declare_config_settings():
+@@ -77,6 +77,17 @@ def declare_config_settings_libc_aware():
+             visibility = ["//visibility:public"],
+         )
+ 
++    for (target_os, target_cpu) in MUSL_ONLY_TARGETS:
++        native.config_setting(
++            name = "{}_{}_musl".format(target_os, target_cpu),
++            constraint_values = [
++                "@platforms//cpu:{}".format(target_cpu),
++                "@platforms//os:{}".format(target_os),
++                "//constraints/libc:musl",
++            ],
++            visibility = ["//visibility:public"],
++        )
++
+     selects.config_setting_group(
+         name = "gnu",
+         match_any = [
+diff --git a/platforms/declare_platforms.bzl b/platforms/declare_platforms.bzl
+index 257d53c..a283900 100644
+--- a/platforms/declare_platforms.bzl
++++ b/platforms/declare_platforms.bzl
+@@ -2,7 +2,7 @@ load("//constraints/cxxstdlib:cxxstdlib_versions.bzl", "DEFAULT_CXXSTDLIB")
+ load("//constraints/libc:libc_versions.bzl", "LIBCS", "default_libc", "glibc_supported")
+ load("//constraints/wasi:variants.bzl", "WASI_TARGET_TRIPLES")
+ load("//constraints/windows/abi:abis.bzl", "WINDOWS_GENERIC_PLATFORM_ABI")
+-load("//platforms:common.bzl", "ARCH_ALIASES", "LIBC_SUPPORTED_TARGETS", "SUPPORTED_TARGETS")
++load("//platforms:common.bzl", "ARCH_ALIASES", "LIBC_SUPPORTED_TARGETS", "MUSL_ONLY_TARGETS", "SUPPORTED_TARGETS")
+ 
+ def declare_platforms():
+     for (target_os, target_cpu) in SUPPORTED_TARGETS:
+@@ -102,3 +102,15 @@ def declare_platforms_libc_aware():
+                     ],
+                     visibility = ["//visibility:public"],
+                 )
++
++    for target_os, target_cpu in MUSL_ONLY_TARGETS:
++        native.platform(
++            name = "{}_{}_musl".format(target_os, target_cpu),
++            constraint_values = [
++                "@platforms//cpu:{}".format(target_cpu),
++                "@platforms//os:{}".format(target_os),
++                "//constraints/libc:musl",
++                "//constraints/cxxstdlib:{}".format(DEFAULT_CXXSTDLIB),
++            ],
++            visibility = ["//visibility:public"],
++        )
+diff --git a/runtimes/musl/BUILD.bazel b/runtimes/musl/BUILD.bazel
+index b01e531..f56cbdc 100644
+--- a/runtimes/musl/BUILD.bazel
++++ b/runtimes/musl/BUILD.bazel
+@@ -19,6 +19,8 @@ libc_musl_srcs_filegroup(
+             "@platforms//cpu:riscv64": "riscv64",
+             "@platforms//cpu:s390x": "s390x",
+             "@platforms//cpu:armv7": "arm",
++            "@platforms//cpu:ppc": "powerpc64",
++            "@platforms//cpu:ppc64le": "powerpc64",
+         },
+         no_match_error = "Unsupported platform",
+     ),
+diff --git a/runtimes/resource_directory.bzl b/runtimes/resource_directory.bzl
+index 6a1d42c..619edc6 100644
+--- a/runtimes/resource_directory.bzl
++++ b/runtimes/resource_directory.bzl
+@@ -22,6 +22,8 @@ TRIPLE_SELECT_DICT = {
+     "@llvm//platforms/config:linux_riscv64_musl": "riscv64-unknown-linux-musl",
+     "@llvm//platforms/config:linux_s390x_musl": "s390x-unknown-linux-musl",
+     "@llvm//platforms/config:linux_armv7_musl": "armv7-unknown-linux-musleabihf",
++    "@llvm//platforms/config:linux_ppc_musl": "powerpc64-unknown-linux-musl",
++    "@llvm//platforms/config:linux_ppc64le_musl": "powerpc64le-unknown-linux-musl",
+     "@llvm//platforms/config:macos_x86_64": "darwin",
+     "@llvm//platforms/config:macos_aarch64": "darwin",
+     "@llvm//platforms/config:uefi_x86_64": "x86_64-unknown-windows",
+diff --git a/toolchain/args/llvm_target_triple.bzl b/toolchain/args/llvm_target_triple.bzl
+index ab73991..10b7d14 100644
+--- a/toolchain/args/llvm_target_triple.bzl
++++ b/toolchain/args/llvm_target_triple.bzl
+@@ -13,6 +13,8 @@ LLVM_TARGET_TRIPLE = select({
+     "@llvm//platforms/config:linux_riscv64_musl": ["riscv64-linux-musl"],
+     "@llvm//platforms/config:linux_s390x_musl": ["s390x-linux-musl"],
+     "@llvm//platforms/config:linux_armv7_musl": ["armv7-linux-musleabihf"],
++    "@llvm//platforms/config:linux_ppc_musl": ["powerpc64-linux-musl"],
++    "@llvm//platforms/config:linux_ppc64le_musl": ["powerpc64le-linux-musl"],
+     "@llvm//platforms/config:macos_x86_64": ["x86_64-apple-darwin"],
+     "@llvm//platforms/config:macos_aarch64": ["aarch64-apple-darwin"],
+     "@llvm//platforms/config:uefi_x86_64": ["x86_64-unknown-windows"],
+diff --git a/toolchain/bootstrap/transition_settings.bzl b/toolchain/bootstrap/transition_settings.bzl
+index 90c6005..5d221a0 100644
+--- a/toolchain/bootstrap/transition_settings.bzl
++++ b/toolchain/bootstrap/transition_settings.bzl
+@@ -1,34 +1,25 @@
+ """Shared settings for LLVM bootstrap transitions."""
+ 
+-load("@llvm_version//:version.bzl", "LLVM_VERSION_MAJOR")
+-
+-# Enable the same set of tools we provide with prebuilts.
+-LLVM_TOOLS = ([
+-    "clang-format",
+-    "clang-tidy",
+-    "clangd",
+-] if int(LLVM_VERSION_MAJOR) >= 22 else []) + [
++# Enable the tools needed by the source-built bootstrap compiler.
++LLVM_TOOLS = [
+     "clang",
+     "clang-scan-deps",
+     "dsymutil",
+     "lld",
+     "llvm-ar",
+     "llvm-cgdata",
+-    "llvm-cov",
+     "llvm-cxxfilt",
+     "llvm-debuginfod-find",
+     "llvm-dwp",
+     "llvm-gsymutil",
+     "llvm-ifs",
+     "llvm-libtool-darwin",
+-    "llvm-link",
+     "llvm-lipo",
+     "llvm-ml",
+     "llvm-mt",
+     "llvm-nm",
+     "llvm-objcopy",
+     "llvm-objdump",
+-    "llvm-profdata",
+     "llvm-rc",
+     "llvm-readobj",
+     "llvm-readtapi",

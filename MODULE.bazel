@@ -24,6 +24,20 @@ bazel_dep(name = "tar.bzl", version = "0.10.9")
 bazel_dep(name = "toml2json", version = "0.0.29")
 bazel_dep(name = "with_cfg.bzl", version = "1.1.0")
 
+# Add powerpc64 and powerpc64le musl support.
+# TODO: Upstream these patches to hermetic-llvm and rules_rs.
+single_version_override(
+    module_name = "llvm",
+    patch_strip = 1,
+    patches = ["//bazel:llvm_powerpc64_musl.patch"],
+)
+
+single_version_override(
+    module_name = "rules_rs",
+    patch_strip = 1,
+    patches = ["//bazel:rules_rs_powerpc64_musl.patch"],
+)
+
 qemu = use_extension(
     "@rules_qemu//qemu/extension:qemu.bzl",
     "qemu",
@@ -33,6 +47,29 @@ use_repo(
     "qemu_system_toolchains",
     "qemu_user_toolchains",
 )
+
+deb_archive = use_repo_rule("//bazel:deb_archive.bzl", "deb_archive")
+
+# rules_qemu does not yet ship the big-endian qemu-ppc64 user emulator. Use
+# Debian's static build, which exists for both executor architectures.
+[
+    deb_archive(
+        name = "qemu_linux_%s_ppc64" % arch,
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["usr/bin/qemu-ppc64"])
+""",
+        dev_dependency = True,
+        integrity = integrity,
+        # qemu-user_10.0.13+ds-0+deb13u1_<arch>.deb
+        urls = ["https://snapshot.debian.org/file/" + sha1],
+    )
+    for arch, sha1, integrity in [
+        ("amd64", "dec1373851d29f91642c197f4a339d0d2ad25ed0", "sha256-ym7ec5Mnogrlo0mCMMijqaByxYbhMbxrzBIB6xcl4zY="),
+        ("arm64", "02b553a4532192bc999d15408d1e56d7b254906f", "sha256-xzcRrwK5fNXiZn5zXZwGiQxXFlUXEQyk5kbJWnCDFY0="),
+    ]
+]
 
 cargo_toml_version = use_repo_rule(
     "//bazel:cargo_toml_version.bzl",
@@ -59,6 +96,7 @@ rules_python_config.explicit_init_py(default = True)
 llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
 llvm.configure(targets = [
     "BPF",
+    "PowerPC",
     "RISCV",
 ])
 
@@ -71,6 +109,8 @@ llvm.from_archive(
     patches = [
         "@llvm//3rd_party/llvm-project/x.x/patches:llvm-http-windows-gnu.patch",
         "@llvm//3rd_party/llvm-project/x.x/patches:llvm-extra.patch",
+        # llvm-dwp packages the powerpc64 release's debug information.
+        "//bazel:llvm_dwp_big_endian.patch",
     ],
     strip_prefix = "llvm-project-92e03afdfa564c44fe05fac9cc43180df9a9859d",
     urls = ["https://github.com/rust-lang/llvm-project/archive/92e03afdfa564c44fe05fac9cc43180df9a9859d.tar.gz"],
@@ -88,6 +128,8 @@ toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "too
 toolchains.toolchain(
     name = "stable_rust_toolchains",
     edition = "2024",
+    # TODO: Use rust-redist once it ships powerpc64-unknown-linux-musl.
+    use_rust_redist = False,
     version = "1.100.1",
 )
 toolchains.toolchain(
@@ -126,6 +168,8 @@ crate.from_cargo(
         "aarch64-unknown-linux-musl",
         "bpfeb-unknown-none",
         "bpfel-unknown-none",
+        "powerpc64-unknown-linux-musl",
+        "powerpc64le-unknown-linux-musl",
         "riscv64gc-unknown-linux-musl",
         "x86_64-apple-darwin",
         "x86_64-pc-windows-gnullvm",
@@ -155,4 +199,18 @@ register_toolchains(
     "@llvm//toolchain:all",
 )
 
+# Precede @qemu_user_toolchains, whose 32-bit qemu-ppc also matches
+# @platforms//cpu:ppc.
+register_toolchains(
+    "//bazel:qemu-ppc64-toolchain-linux-aarch64",
+    "//bazel:qemu-ppc64-toolchain-linux-x86_64",
+    dev_dependency = True,
+)
+
 register_toolchains("@qemu_user_toolchains//:all")
+
+# The PowerPC targets build the compiler from source; see //platforms.
+register_toolchains(
+    "@llvm//toolchain/bootstrap:all",
+    dev_dependency = True,
+)
