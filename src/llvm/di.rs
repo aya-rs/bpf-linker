@@ -153,7 +153,7 @@ impl<'ctx> DISanitizer<'ctx> {
                     parent: value_ref,
                     value: operand,
                     index: index.try_into().unwrap(),
-                }))
+                }));
             }
         }
 
