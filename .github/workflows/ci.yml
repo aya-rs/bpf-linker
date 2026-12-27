@@ -167,6 +167,7 @@ jobs:
     # the workspace.
     defaults:
       run:
+        shell: bash
         working-directory: bpf-linker
     strategy:
       fail-fast: false
@@ -179,6 +180,11 @@ jobs:
         platform:
           - os: blacksmith-6vcpu-macos-latest
             target: aarch64-apple-darwin
+          # Windows LLVM archives contain only static libraries (see `shared`
+          # in BUILD.bazel's `llvm-archive-base`), so this platform skips the
+          # dynamic-linking steps below.
+          - os: blacksmith-4vcpu-windows-2025
+            target: x86_64-pc-windows-gnullvm
           # We don't use ubuntu-26.04-arm because we care about the apt packages available.
           #
           # NB: These run aya's local integration tests, and Blacksmith's native
@@ -210,6 +216,20 @@ jobs:
           targets: ${{ matrix.platform.target }}
           components: rust-src
 
+      - name: Install the Windows LLVM toolchain
+        id: msys2
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          # Bazel builds the LLVM archives against MSVCRT. MINGW64 provides
+          # matching runtime libraries; CLANG64 provides UCRT libraries.
+          msystem: MINGW64
+          pacboy: >-
+            clang:p
+            compiler-rt:p
+            libunwind:p
+            lld:p
+
       - name: Select LLVM for the installed compiler
         id: rustc-llvm
         run: |
@@ -232,7 +252,20 @@ jobs:
         # [2] https://github.com/llvm/llvm-project/commit/055893bea
         run: echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
 
+      - name: Configure the Windows linker
+        if: runner.os == 'Windows'
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          mingw64_bin=$(cygpath --mixed "$MSYS2_LOCATION")/mingw64/bin
+          echo "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=${mingw64_bin}/clang.exe" \
+            >> "$GITHUB_ENV"
+          # MINGW64's clang defaults to GNU ld and libgcc, but the gnullvm
+          # target expects the LLVM linker and runtime.
+          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld -C link-arg=--rtlib=compiler-rt" >> "$GITHUB_ENV"
+
       - name: Enforce dynamic linking
+        if: runner.os != 'Windows'
         run: echo "RUSTFLAGS=-C target-feature=-crt-static" >> "$GITHUB_ENV"
 
       - uses: oras-project/setup-oras@v2
@@ -274,6 +307,10 @@ jobs:
             printf '%s\n' "$error" >&2
             exit 1
           fi
+          if [[ $RUNNER_OS == Windows ]]; then
+            # Cargo and the linker need Windows paths, not MSYS ones.
+            LLVM_INSTALL_DIR=$(cygpath --mixed "$LLVM_INSTALL_DIR")
+          fi
           echo "${LLVM_INSTALL_DIR}/bin" >> "$GITHUB_PATH"
           {
             echo "LLVM_PREFIX=${LLVM_INSTALL_DIR}"
@@ -292,18 +329,20 @@ jobs:
           cargo clean --target ${{ matrix.platform.target }} -p llvm-sys --release
 
       - name: Check (default features)
-        if: steps.rustc-llvm.outputs.llvm == env.LATEST_LLVM
+        if: runner.os != 'Windows' && steps.rustc-llvm.outputs.llvm == env.LATEST_LLVM
         run: cargo check --target ${{ matrix.platform.target }}
 
       - name: Build (default features)
-        if: steps.rustc-llvm.outputs.llvm == env.LATEST_LLVM
+        if: runner.os != 'Windows' && steps.rustc-llvm.outputs.llvm == env.LATEST_LLVM
         run: cargo build --target ${{ matrix.platform.target }}
 
       - uses: taiki-e/install-action@v2
+        if: runner.os != 'Windows'
         with:
           tool: cargo-hack
 
       - name: Check (dynamic linking, feature powerset)
+        if: runner.os != 'Windows'
         run: |
           cargo hack --target ${{ matrix.platform.target }} \
             check --feature-powerset --exclude-features \
@@ -311,6 +350,7 @@ jobs:
             --features ${{ env.LLVM_FEATURES_DYNAMIC }}
 
       - name: Build (dynamic linking, feature powerset)
+        if: runner.os != 'Windows'
         run: |
           cargo hack --target ${{ matrix.platform.target }} \
             hack build --feature-powerset --exclude-features \
@@ -326,6 +366,7 @@ jobs:
       #
       # `RUSTC_BOOTSTRAP` is needed to use `rustc-build-sysroot` on stable Rust.
       - name: Test (sysroot built on demand, dynamic linking)
+        if: runner.os != 'Windows'
         run: |
           RUSTC_BOOTSTRAP=1 cargo hack --target ${{ matrix.platform.target }} \
             test --feature-powerset --exclude-features \
@@ -353,6 +394,7 @@ jobs:
             --target bpfel-unknown-none
 
       - name: Test (prebuilt BPF standard library, dynamic linking)
+        if: runner.os != 'Windows'
         run: |
           BPFEL_SYSROOT_DIR="$(pwd)/bpf-sysroot" \
             cargo hack --target ${{ matrix.platform.target }} test \
@@ -395,7 +437,7 @@ jobs:
       - name: Enforce static linking
         # Static linking with glibc is not supported.
         if: ${{ !endsWith(matrix.platform.target, 'gnu') }}
-        run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
+        run: echo "RUSTFLAGS=${RUSTFLAGS:+$RUSTFLAGS }-C target-feature=+crt-static" >> "$GITHUB_ENV"
 
       - name: Check (static linking, single feature set)
         if: ${{ !endsWith(matrix.platform.target, 'gnu') }}
@@ -426,7 +468,7 @@ jobs:
             --no-default-features --features ${{ env.LLVM_FEATURES_STATIC }}
 
       - name: Report disk usage
-        if: ${{ always() }}
+        if: ${{ always() && runner.os != 'Windows' }}
         uses: ./bpf-linker/.github/actions/report-disk-usage
 
   # Releases need write access to upload archives, and job permissions
