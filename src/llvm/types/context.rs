@@ -130,5 +130,7 @@ extern "C" fn diagnostic_handler<T: LLVMDiagnosticHandler>(
         ptr: unsafe { LLVMGetDiagInfoDescription(info) },
     };
     let handler = handler.cast::<T>();
-    unsafe { &mut *handler }.handle_diagnostic(severity, message.as_string_lossy());
+    // The pointer comes from a shared reference into the pinned Rc. Keep the
+    // callback access shared too; handlers use interior mutability for state.
+    unsafe { &*handler }.handle_diagnostic(severity, message.as_string_lossy());
 }
