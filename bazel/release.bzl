@@ -31,7 +31,7 @@ def _release_filegroup(features, settings = {}):
     # C/C++ ThinLTO backend and packages the resulting .dwo files into .dwp.
     # Disable only rustc's own .dwo generation: rules_rust requires nightly-only
     # -Zsplit-dwarf-out-dir, but the Bazel toolchain uses stable Rust.
-    # https://github.com/bazelbuild/rules_rust/pull/4186
+    # https://github.com/bazelbuild/rules_rust/commit/b0076d5cd
     builder.set(Label("@rules_rust//rust/settings:skip_fission_for_rust"), True)
     for setting, value in settings.items():
         builder.set(setting, value)
