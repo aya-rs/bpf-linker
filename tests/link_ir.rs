@@ -81,4 +81,23 @@ fn test_link_ir_files() {
             Err(bpf_linker::LinkerError::InvalidInputType(bpf_linker::InputName::File(path))) if AsRef::<OsStr>::as_ref(&path) == "in_memory::corrupted.ll"
         );
     }
+
+    // LLVM delivers duplicate-definition errors through the installed callback.
+    // Its state remains readable through the shared linker handle.
+    assert!(!linker.has_errors());
+    let duplicate = create_test_ir_content("duplicate");
+    for _ in 0..2 {
+        assert_matches::assert_matches!(
+            linker.link_to_buffer(
+                [
+                    bpf_linker::LinkerInput::new_from_buffer("first.ll", duplicate.as_bytes()),
+                    bpf_linker::LinkerInput::new_from_buffer("second.ll", duplicate.as_bytes()),
+                ],
+                bpf_linker::OutputType::LlvmAssembly,
+                ["test_duplicate"],
+            ),
+            Err(bpf_linker::LinkerError::LinkModuleError(_))
+        );
+        assert!(linker.has_errors());
+    }
 }

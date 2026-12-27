@@ -371,11 +371,7 @@ pub(crate) fn internalize(
 }
 
 pub(crate) trait LLVMDiagnosticHandler {
-    fn handle_diagnostic(
-        &mut self,
-        severity: llvm_sys::LLVMDiagnosticSeverity,
-        message: Cow<'_, str>,
-    );
+    fn handle_diagnostic(&self, severity: llvm_sys::LLVMDiagnosticSeverity, message: Cow<'_, str>);
 }
 
 pub(crate) extern "C" fn fatal_error(reason: *const c_char) {

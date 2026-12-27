@@ -1,5 +1,6 @@
 use std::{
     borrow::Cow,
+    cell::Cell,
     collections::HashSet,
     ffi::{CStr, CString},
     fmt, fs,
@@ -497,7 +498,7 @@ impl Linker {
     }
 
     pub fn has_errors(&self) -> bool {
-        self.diagnostic_handler.with_view(|h| h.has_errors)
+        self.diagnostic_handler.with_view(|h| h.has_errors.get())
     }
 }
 
@@ -886,17 +887,13 @@ fn llvm_init(
 
 #[derive(Default)]
 pub(crate) struct DiagnosticHandler {
-    pub(crate) has_errors: bool,
+    pub(crate) has_errors: Cell<bool>,
     // The handler is passed to LLVM as a raw pointer so it must not be moved.
     _marker: std::marker::PhantomPinned,
 }
 
 impl llvm::LLVMDiagnosticHandler for DiagnosticHandler {
-    fn handle_diagnostic(
-        &mut self,
-        severity: llvm_sys::LLVMDiagnosticSeverity,
-        message: Cow<'_, str>,
-    ) {
+    fn handle_diagnostic(&self, severity: llvm_sys::LLVMDiagnosticSeverity, message: Cow<'_, str>) {
         match severity {
             llvm_sys::LLVMDiagnosticSeverity::LLVMDSError => {
                 #[cfg(any(feature = "llvm-21", feature = "llvm-22"))]
@@ -918,7 +915,7 @@ impl llvm::LLVMDiagnosticHandler for DiagnosticHandler {
                         return;
                     }
                 }
-                self.has_errors = true;
+                self.has_errors.set(true);
 
                 error!("llvm: {}", message)
             }
